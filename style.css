@@ -175,3 +175,12 @@ button.danger { color: #ff6b6b; }
     aspect-ratio: auto; height: var(--h); width: calc(var(--h) * 4 / 3); grid-row: 2; }
   .controls { grid-row: 2; grid-column: 2; min-height: 0; padding: 4px 16px; }
 }
+.strip .stripList { align-items: center; gap: 12px; }
+.strip .tpl { padding: 4px; }
+.strip .tpl span { padding-top: 5px; }
+.strip .tpl canvas { border-radius: 0; }
+.tabBar { position: sticky; top: -8px; z-index: 2; display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 6px; margin: 0 -14px; padding-inline: 14px; background: #0d0f0e; scrollbar-width: none; }
+.tabBar::-webkit-scrollbar { display: none; }
+.tabBar button { flex: none; padding: 9px 16px; font-size: 14px; font-weight: 600; }
+.tabBar button.on { background: var(--green); color: #000; }
+.card[hidden] { display: none; }

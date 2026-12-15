@@ -126,7 +126,7 @@ function siteCard() {
 
 // ---- building the panel -------------------------------------------------------------------
 
-let thumbBox, built = false;
+let thumbBox, built = false, tab = 'look';
 const thumbButtons = [];
 
 function build() {
@@ -143,10 +143,6 @@ function build() {
     card('Templates', h('p', { class: 'sub' }, 'Pick a look. You can change everything below afterwards.'), thumbBox),
 
     card('Customize',
-      label('Mini map position'),
-      seg(MAP_POSITIONS, () => S.mapPos, (v) => set({ mapPos: v })),
-      label('Mini map shape'),
-      seg([[false, 'Square'], [true, 'Round']], () => S.roundMap, (v) => set({ roundMap: v })),
       label('Stamp position'),
       seg([[false, 'Bottom'], [true, 'Top']], () => S.stampTop, (v) => set({ stampTop: v })),
       toggle('Turn the stamp with the phone', 'autoRotate', 'Uses the motion sensor, even when the screen is locked to portrait'),
@@ -205,15 +201,29 @@ function build() {
         return box;
       })()),
 
+    card('Mini map',
+      toggle('Show the mini map', 'showMap', 'Map pictures come from OpenStreetMap for your area'),
+      label('Position'),
+      seg(MAP_POSITIONS, () => S.mapPos, (v) => set({ mapPos: v })),
+      label('Shape'),
+      seg([[false, 'Square'], [true, 'Round']], () => S.roundMap, (v) => set({ roundMap: v }))),
+
+    card('Address & coordinates',
+      toggle('Show the address', 'showAddress'),
+      toggle('Look up the street address', 'lookup', 'Sends your position to OpenStreetMap (Nominatim) to get it'),
+      toggle('Show the coordinates', 'showCoords'),
+      label('Coordinate format'),
+      seg([['mgrs', 'MGRS'], ['latlong', 'Lat / Long']], () => S.coordStyle, (v) => set({ coordStyle: v }))),
+
     card('Saved sites', siteCard()),
+
+    card('Map data',
+      h('p', { class: 'sub' }, 'What leaves this phone: map pictures (your area) are loaded from OpenStreetMap, and the address lookup and place search go to Nominatim. Both are optional and can be turned off above. Your photos and settings stay on this phone.')),
 
     card('Show on stamp',
       toggle('Badge / label', 'showBadge'),
       textField('badgeText', 'Badge text', 24),
       toggle('Date & time', 'showTime'),
-      toggle('Address', 'showAddress', 'Looked up from your position'),
-      toggle('Coordinates', 'showCoords'),
-      toggle('Mini map', 'showMap'),
       toggle('Altitude and accuracy', 'showReadings'),
       toggle('Saved site name', 'showSite'),
       label('Note'), textField('note', 'A line of your own text', 80)),
@@ -225,9 +235,7 @@ function build() {
         sel.addEventListener('change', () => set({ dateFormat: sel.value }));
         syncs.push(() => { sel.value = S.dateFormat; });
         return sel;
-      })(),
-      label('Coordinates'),
-      seg([['mgrs', 'MGRS'], ['latlong', 'Lat / Long']], () => S.coordStyle, (v) => set({ coordStyle: v }))),
+      })()),
 
     card('Gallery',
       toggle('Keep a copy in the app gallery', 'keepCopy', 'Stored only on this phone, so the gallery and the photo map can show your pictures.'),
@@ -241,13 +249,23 @@ function build() {
         } }, 'Delete all gallery copies'));
       })()),
 
-    card('Privacy',
-      toggle('Look up the street address', 'lookup', 'Sends your position to OpenStreetMap to get the address.'),
-      h('p', { class: 'sub' }, 'The mini map also loads map pictures from OpenStreetMap for your area. Turn off “Mini map” above to stop that.')),
-
     h('button', { class: 'ghost', onclick: () => { if (confirm('Put every setting back to how it started?')) reset(); } }, 'Reset all stamp settings'),
     h('p', { class: 'hint' }, 'GeoCapture web ' + VERSION),
   );
+  // Group the cards into tabs
+  const TABS = [['look', 'Look'], ['content', 'Content'], ['map', 'Map & location'], ['gallery', 'Gallery']];
+  const OF = { Templates: 'look', Customize: 'look', Colors: 'look', 'Show on stamp': 'content', Formats: 'content',
+    'Location & time': 'map', 'Mini map': 'map', 'Address & coordinates': 'map', 'Saved sites': 'map', 'Map data': 'map', Gallery: 'gallery' };
+  const cards = [...body.querySelectorAll('.card')];
+  cards.forEach((c) => { c.dataset.tab = OF[c.querySelector('h4').textContent] || 'look'; });
+  const bar = h('div', { class: 'tabBar' });
+  const btns = TABS.map(([k, text]) => { const b = h('button', { onclick: () => showTab(k) }, text); bar.append(b); return [k, b]; });
+  function showTab(k) {
+    tab = k; body.scrollTop = 0;
+    cards.forEach((c) => { c.hidden = c.dataset.tab !== k; });
+    btns.forEach(([key, b]) => b.classList.toggle('on', key === k));
+  }
+  body.prepend(bar); showTab(tab);
   built = true;
 }
 

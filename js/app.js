@@ -130,7 +130,7 @@ function refreshStrip() {
   stripButtons.forEach(([t, b]) => {
     b.classList.toggle('on', S.template === t.key);
     b.querySelector('canvas')?.remove();
-    b.prepend(templateThumb(t, S, c.ctx, 150, 92, c.date));
+    b.prepend(templateThumb(t, S, c.ctx, 160, 92, c.date, true));
   });
 }
 function showStrip(show) {
