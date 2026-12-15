@@ -82,6 +82,7 @@ function draw() {
     for (const img of tile(tz, x, y)) ctx.drawImage(img, dx, dy, size + 0.5, size + 0.5);
   }
   drawPins();
+  drawFound();
   ctx.font = '600 11px -apple-system, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
   const attr = styleOf().attr, aw = Math.ceil(ctx.measureText(attr).width) + 8;
   ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(W - aw, H - 18, aw, 18);
@@ -108,6 +109,26 @@ function thumbOf(it) {
     createImageBitmap(it.thumb || it.blob).then((b) => { m.bmp.set(it.id, b); schedule(); }).catch(() => {});
   }
   return m.bmp.get(it.id);
+}
+
+/** The placemark left by a search, with the name in a bubble. It stays until the user clears the search. */
+function drawFound() {
+  const f = m.found; if (!f) return;
+  const [x, y] = toScreen(f.lat, f.lon);
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+  ctx.fillStyle = '#E5484D';
+  ctx.beginPath(); ctx.arc(x, y - 30, 13, Math.PI * 0.8, Math.PI * 0.2); ctx.lineTo(x, y); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y - 30, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.font = '600 12px -apple-system, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  let t = f.label; const max = Math.min(W - 24, 260);
+  while (t.length > 4 && ctx.measureText(t).width > max - 16) t = t.slice(0, -2);
+  if (t !== f.label) t = t.trimEnd() + '…';
+  const bw = Math.ceil(ctx.measureText(t).width) + 16;
+  const bx = Math.max(8, Math.min(W - bw - 8, x - bw / 2)), by = y - 76;
+  ctx.fillStyle = 'rgba(28,28,30,.92)'; ctx.beginPath(); ctx.roundRect(bx, by, bw, 24, 12); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillText(t, bx + bw / 2, by + 12.5);
 }
 
 function drawPins() {
@@ -258,8 +279,11 @@ export function initPhotoMap({ toast }) {
     $('pmInfo').textContent = 'Searching…';
     const r = await locate(q);
     if (!r.ok) { $('pmInfo').textContent = r.error; return; }
-    view.lat = r.lat; view.lon = r.lon; view.z = Math.max(view.z, r.zoom || 14); $('pmInfo').textContent = r.label; schedule();
+    view.lat = r.lat; view.lon = r.lon; view.z = Math.max(view.z, r.zoom || 14); $('pmInfo').textContent = r.label;
+    m.found = { lat: r.lat, lon: r.lon, label: r.label }; $('pmClear').hidden = false; schedule();
   };
+  const clear = () => { m.found = null; $('pmQuery').value = ''; $('pmClear').hidden = true; applyFilter(); };
+  $('pmClear').onclick = clear;
   $('pmGo').onclick = go; $('pmQuery').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   $('pmStyle').onclick = (e) => { e.stopPropagation(); openStyleMenu($('pmStyle'), (s) => { applyFilter(); schedule(); $('pmInfo').textContent = 'Map: ' + s.label; }); };
   $('pmIn').onclick = () => zoomAt(view.z + 1, W / 2, H / 2);
