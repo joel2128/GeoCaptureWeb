@@ -57,13 +57,33 @@ function drawPanel(c, m, l, t, r, b, radius = MAP_RADIUS) {
   roundRectPath(c, l, t, r - l, b - t, radius); c.fill();
 }
 
+/**
+ * A copy of the map picture that is not much bigger than it will be drawn. Shrinking a picture by a lot in one step
+ * looks rough and blurry on Safari, so it is halved step by step and the closest size is kept.
+ */
+function mapForSize(img, devicePx) {
+  if (devicePx >= img.width / 1.6) return img;
+  const mips = img._mips || (img._mips = [img]);
+  while (mips[mips.length - 1].width / 2 >= devicePx / 1.2 && mips[mips.length - 1].width > 24) {
+    const prev = mips[mips.length - 1], next = document.createElement('canvas');
+    next.width = Math.max(1, Math.round(prev.width / 2)); next.height = Math.max(1, Math.round(prev.height / 2));
+    const g = next.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.drawImage(prev, 0, 0, next.width, next.height);
+    mips.push(next);
+  }
+  return mips.find((x) => x.width <= devicePx * 1.6) || mips[mips.length - 1];
+}
+
 function drawMap(c, m, left, top, w, h) {
   const radius = m.roundMap ? Math.min(w, h) / 2 : MAP_RADIUS;
   c.save();
   roundRectPath(c, left, top, w, h, radius); c.clip();
   if (m.map) {
     const s = Math.max(w / m.map.width, h / m.map.height);
-    c.drawImage(m.map, left + (w - m.map.width * s) / 2, top + (h - m.map.height * s) / 2, m.map.width * s, m.map.height * s);
+    const scale = Math.hypot(c.getTransform().a, c.getTransform().b);          // logical points -> device pixels
+    const src = mapForSize(m.map, m.map.width * s * scale);
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    c.drawImage(src, left + (w - m.map.width * s) / 2, top + (h - m.map.height * s) / 2, m.map.width * s, m.map.height * s);
   } else {
     c.fillStyle = 'rgba(0,0,0,0.33)'; c.fillRect(left, top, w, h);
   }
