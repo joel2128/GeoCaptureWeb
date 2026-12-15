@@ -1,3 +1,4 @@
+import { pickPlace } from './place.js';
 // The mini map and the street address. Both ask OpenStreetMap services over the internet, so both are optional.
 
 const ZOOM = 17, TILE = 256;
@@ -57,7 +58,7 @@ export async function lookupAddress(lat, lon) {
     const a = (await res.json()).address;
     if (!a) return null;
     const street = [a.house_number, a.road].filter(Boolean).join(' ');
-    const place = a.suburb || a.neighbourhood || a.quarter || a.village;
+    const place = pickPlace(a);
     const city = a.city || a.town || a.municipality || a.county;
     const first = [street, place, city].filter(Boolean).join(', ');
     let second = [a.state || a.region, a.country].filter(Boolean).join(', ');

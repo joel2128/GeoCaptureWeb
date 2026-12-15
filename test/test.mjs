@@ -2,6 +2,7 @@ import { toMGRS, spaced, coordinateText, timestampText } from '../js/mgrs.js';
 import { addExif, readExif } from '../js/exif.js';
 import { splitClock, formatDate } from '../js/templates.js';
 import { mix, split, brightness } from '../js/colors.js';
+import { pickPlace } from '../js/place.js';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -10,6 +11,14 @@ assert.equal(spaced(toMGRS(14.58260, 120.97675)), '51P TS 82029 13129');   // Ri
 assert.equal(spaced(toMGRS(51.5007, -0.1246)), '30U XC 99567 09427');       // Big Ben
 assert.equal(spaced(toMGRS(-33.8568, 151.2153)), '56H LH 34900 52288');     // Sydney Opera House
 assert.equal(spaced(toMGRS(0, 0)), '31N AA 66021 00000');
+// address: a barangay wins in the Philippines (real OpenStreetMap answers)
+const ph = (o) => ({ country_code: 'ph', ...o });
+assert.equal(pickPlace(ph({ suburb: 'Quiapo', neighbourhood: 'Barangay 383', quarter: 'Barangay 307' })), 'Barangay 383');
+assert.equal(pickPlace(ph({ suburb: 'Ermita' })), 'Ermita');
+assert.equal(pickPlace(ph({ quarter: 'Urdaneta' })), 'Urdaneta');
+assert.equal(pickPlace(ph({ neighbourhood: 'Pantal West', quarter: 'Barangay IV', village: 'Calmay' })), 'Barangay IV');
+assert.equal(pickPlace(ph({ suburb: 'Poblacion', village: 'Calmay' })), 'Calmay');
+assert.equal(pickPlace({ country_code: 'us', suburb: 'Downtown', neighbourhood: 'Block 5' }), 'Downtown');
 assert.equal(toMGRS(14.58260, 120.97675, 3), '51PTS820131');
 assert.equal(coordinateText(14.5826, 120.97675, 'latlong'), 'Lat 14.582600 Long 120.976750');
 assert.equal(timestampText(new Date(2026, 11, 5, 9, 7)), '2026/12/05 09:07');
