@@ -21,7 +21,7 @@ import { current, manualFix, effectiveFix } from './source.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video'), viewport = $('viewport'), stampCanvas = $('stamp');
-const cam = { stream: null, facing: 'environment', zoom: 1, blob: null, name: '', mode: 'photo' };
+const cam = { stream: null, facing: 'environment', lens: 'main', ultraId: null, hwMin: null, zoom: 1, blob: null, name: '', mode: 'photo' };
 
 // For testing in a desktop browser: ?demo=14.5826,120.97675 pretends to be at that place.
 const demo = new URLSearchParams(location.search).get('demo');
@@ -151,16 +151,46 @@ viewport.addEventListener('click', (e) => {
 // ---------- camera ----------
 async function startCamera() {
   stopCamera();
+  const size = { width: { ideal: 4032 }, height: { ideal: 3024 } };
+  const wantUltra = cam.lens === 'ultra' && cam.ultraId && cam.facing === 'environment';
   try {
-    cam.stream = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: { ideal: cam.facing }, width: { ideal: 4032 }, height: { ideal: 3024 } },
-    });
+    try {
+      cam.stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: wantUltra ? { deviceId: { exact: cam.ultraId }, ...size } : { facingMode: { ideal: cam.facing }, ...size },
+      });
+    } catch (e) {
+      if (!wantUltra) throw e;
+      cam.lens = 'main';    // the wide lens would not open: use the normal one
+      cam.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: cam.facing }, ...size } });
+    }
   } catch (err) { showGate(err); return; }
   $('gate').hidden = true;
   video.srcObject = cam.stream;
   await video.play().catch(() => {});
-  applyZoom(1);
+  await findLenses();
+  applyZoom(cam.lens === 'ultra' ? 0.5 : cam.zoom);
+}
+
+/** Looks for a 0.5x lens. Labels are only available once the camera is allowed. */
+async function findLenses() {
+  cam.hwMin = null;
+  if (cam.facing !== 'environment') { cam.ultraId = null; buildZoomRow(); return; }
+  try {
+    const track = cam.stream.getVideoTracks()[0];
+    const z = track.getCapabilities?.().zoom;                     // Android: one camera that can zoom out
+    if (z && z.min < 0.99) cam.hwMin = z.min;
+    if (cam.lens !== 'ultra') {
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+      cam.ultraId = devs.find((d) => /ultra/i.test(d.label) && !/front|user/i.test(d.label))?.deviceId || null;
+    }
+  } catch { /* no extra lens */ }
+  buildZoomRow();
+}
+const hasUltra = () => cam.facing === 'environment' && (!!cam.ultraId || cam.hwMin != null);
+async function useLens(lens) {
+  if (rec.active) { toast('Stop recording to change the lens'); return false; }
+  cam.lens = lens; await startCamera(); return true;
 }
 function stopCamera() { cam.stream?.getTracks().forEach((t) => t.stop()); cam.stream = null; }
 
@@ -174,26 +204,41 @@ function showGate(err) {
   $('gate').hidden = false;
 }
 $('gateBtn').onclick = startCamera;
-$('flip').onclick = () => { cam.facing = cam.facing === 'environment' ? 'user' : 'environment'; startCamera(); };
+$('flip').onclick = () => { cam.facing = cam.facing === 'environment' ? 'user' : 'environment'; cam.lens = 'main'; cam.zoom = 1; startCamera(); };
 
 // Zoom is digital: the picture is cropped, because Safari gives websites no real zoom control.
-const STOPS = [1, 2, 5];
+let shownZoom = 1;
 function applyZoom(z) {
-  cam.zoom = Math.min(Math.max(z, 1), 8);
+  if (z < 1 && hasUltra()) {
+    // 0.5x: the ultra-wide lens (iPhone) or the camera's own zoom-out (Android)
+    if (cam.ultraId && cam.lens !== 'ultra') { useLens('ultra'); return; }
+    cam.zoom = 1; shownZoom = 0.5;
+    if (cam.hwMin != null) cam.stream.getVideoTracks()[0].applyConstraints({ advanced: [{ zoom: Math.max(cam.hwMin, 0.5) }] }).catch(() => {});
+  } else {
+    z = Math.min(Math.max(z, 1), 8);
+    if (cam.lens === 'ultra') { useLens('main').then((ok) => ok && applyZoom(z)); return; }
+    if (cam.hwMin != null) cam.stream.getVideoTracks()[0].applyConstraints({ advanced: [{ zoom: 1 }] }).catch(() => {});
+    cam.zoom = z; shownZoom = z;
+  }
   video.style.transform = `scale(${cam.zoom * (cam.facing === 'user' ? -1 : 1)}, ${cam.zoom})`;
-  document.querySelectorAll('#zoomRow button').forEach((b) => b.classList.toggle('on', Math.abs(+b.dataset.z - cam.zoom) < 0.05));
+  document.querySelectorAll('#zoomRow button').forEach((b) => b.classList.toggle('on', Math.abs(+b.dataset.z - shownZoom) < 0.05));
 }
-STOPS.forEach((z) => {
-  const b = document.createElement('button');
-  b.dataset.z = z; b.textContent = z + 'x'; b.onclick = () => applyZoom(z);
-  $('zoomRow').appendChild(b);
-});
+function buildZoomRow() {
+  $('zoomRow').replaceChildren();
+  [...(hasUltra() ? [0.5] : []), 1, 2, 5].forEach((z) => {
+    const b = document.createElement('button');
+    b.dataset.z = z; b.textContent = z + 'x'; b.onclick = () => applyZoom(z);
+    $('zoomRow').appendChild(b);
+  });
+  document.querySelectorAll('#zoomRow button').forEach((b) => b.classList.toggle('on', Math.abs(+b.dataset.z - shownZoom) < 0.05));
+}
+buildZoomRow();
 let pinch = null, hintTimer;
 const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
 viewport.addEventListener('touchstart', (e) => { if (e.touches.length === 2) pinch = { d: dist(e.touches), z: cam.zoom }; }, { passive: true });
 viewport.addEventListener('touchmove', (e) => {
   if (pinch && e.touches.length === 2) {
-    applyZoom(pinch.z * (dist(e.touches) / pinch.d));
+    applyZoom(Math.max(1, pinch.z * (dist(e.touches) / pinch.d)));
     const hint = $('zoomHint'); hint.textContent = cam.zoom.toFixed(1) + 'x'; hint.classList.add('show');
     clearTimeout(hintTimer); hintTimer = setTimeout(() => hint.classList.remove('show'), 700);
   }
