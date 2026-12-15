@@ -104,3 +104,60 @@ export function addExif(jpeg, info) {
   out.set(rest, o);
   return out;
 }
+
+// ---- reading ------------------------------------------------------------------------------
+
+/** Reads the date taken and GPS position out of a JPEG. Returns {date, lat, lon, alt}; missing parts are left out. */
+export function readExif(b) {
+  const out = {};
+  try {
+    if (b[0] !== 0xff || b[1] !== 0xd8) return out;
+    let pos = 2;
+    while (pos + 4 <= b.length && b[pos] === 0xff) {
+      const marker = b[pos + 1];
+      if (marker === 0xda || marker === 0xd9) break;
+      const len = (b[pos + 2] << 8) | b[pos + 3];
+      if (marker === 0xe1 && b[pos + 4] === 0x45 && b[pos + 5] === 0x78 && b[pos + 6] === 0x69 && b[pos + 7] === 0x66) {
+        parseTiff(b.subarray(pos + 10, pos + 2 + len), out);
+        break;
+      }
+      pos += 2 + len;
+    }
+  } catch { /* a damaged block: use what was read */ }
+  return out;
+}
+
+function parseTiff(t, out) {
+  const le = t[0] === 0x49, v = new DataView(t.buffer, t.byteOffset, t.byteLength);
+  const u16 = (o) => v.getUint16(o, le), u32 = (o) => v.getUint32(o, le);
+  const SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1 };
+  const read = (at) => {
+    const map = {};
+    const n = u16(at);
+    for (let i = 0; i < n; i++) {
+      const p = at + 2 + i * 12, type = u16(p + 2), count = u32(p + 4);
+      const size = (SIZE[type] || 1) * count;
+      map[u16(p)] = { type, count, at: size > 4 ? u32(p + 8) : p + 8 };
+    }
+    return map;
+  };
+  const text = (e) => { let s = ''; for (let i = 0; i < e.count - 1; i++) s += String.fromCharCode(t[e.at + i]); return s; };
+  const rat = (e, i = 0) => u32(e.at + i * 8) / (u32(e.at + i * 8 + 4) || 1);
+  const dms = (e) => rat(e, 0) + rat(e, 1) / 60 + rat(e, 2) / 3600;
+
+  const ifd0 = read(u32(4));
+  const exif = ifd0[0x8769] ? read(u32(ifd0[0x8769].at)) : {};
+  const stamp = exif[0x9003] || ifd0[0x0132];
+  if (stamp) {
+    const m = text(stamp).match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/);
+    if (m) out.date = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+  }
+  if (ifd0[0x8825]) {
+    const gps = read(u32(ifd0[0x8825].at));
+    if (gps[2] && gps[4] && gps[1] && gps[3]) {
+      const lat = dms(gps[2]) * (text(gps[1]) === 'S' ? -1 : 1), lon = dms(gps[4]) * (text(gps[3]) === 'W' ? -1 : 1);
+      if (isFinite(lat) && isFinite(lon) && !(lat === 0 && lon === 0)) { out.lat = lat; out.lon = lon; }
+    }
+    if (gps[6]) out.alt = rat(gps[6]) * (gps[5] && t[gps[5].at] === 1 ? -1 : 1);
+  }
+}

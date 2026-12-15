@@ -1,5 +1,7 @@
 import { toMGRS, spaced, coordinateText, timestampText } from '../js/mgrs.js';
-import { addExif } from '../js/exif.js';
+import { addExif, readExif } from '../js/exif.js';
+import { splitClock, formatDate } from '../js/templates.js';
+import { mix, split, brightness } from '../js/colors.js';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -16,4 +18,25 @@ assert.equal(timestampText(new Date(2026, 11, 5, 9, 7)), '2026/12/05 09:07');
 const src = fs.readFileSync(process.argv[2]);
 const out = addExif(new Uint8Array(src), { lat: 14.5826, lon: -120.97675, alt: 12.5, date: new Date(2026, 11, 15, 13, 19, 5), fix: new Date(Date.UTC(2026, 11, 15, 5, 19, 3)) });
 fs.writeFileSync(process.argv[3], out);
+
+// reading it back
+const back = readExif(out);
+assert.ok(Math.abs(back.lat - 14.5826) < 1e-5 && Math.abs(back.lon + 120.97675) < 1e-5, JSON.stringify(back));
+assert.equal(back.alt, 12.5);
+assert.equal(back.date.getTime(), new Date(2026, 11, 15, 13, 19, 5).getTime());
+assert.deepEqual(readExif(new Uint8Array(src)), {});       // a file with no EXIF reads as empty
+
+// date formats and clock split, like the Android app
+const d = new Date(2026, 11, 5, 15, 7, 9);
+assert.equal(formatDate('yyyy/MM/dd HH:mm', d), '2026/12/05 15:07');
+assert.equal(formatDate('MM/dd/yyyy hh:mm a', d), '12/05/2026 03:07 PM');
+assert.equal(formatDate('EEE, dd MMM yyyy HH:mm:ss', d), 'Sat, 05 Dec 2026 15:07:09');
+assert.deepEqual(splitClock('yyyy/MM/dd HH:mm'), ['yyyy/MM/dd', 'HH:mm']);
+assert.deepEqual(splitClock('EEE, dd MMM yyyy HH:mm:ss Z'), ['EEE, dd MMM yyyy Z', 'HH:mm:ss']);
+
+// colours
+assert.equal(mix(0, 0.5), '#ff0000'); assert.equal(mix(120, 0), '#ffffff'); assert.equal(mix(240, 1), '#000000');
+const [hue, shade] = split('#22D39F');
+assert.ok(Math.abs(split(mix(hue, shade))[0] - hue) < 1.5, 'hue survives a round trip');
+assert.ok(brightness('#ffffff') > 0.99 && brightness('#000000') === 0);
 console.log('all JS checks passed');

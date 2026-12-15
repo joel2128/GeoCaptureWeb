@@ -3,9 +3,11 @@ import { coordinateText } from './mgrs.js';
 import { formatDate, splitClock, STAMP_SIZES } from './templates.js';
 import { wantsWideMap } from './stamp.js';
 
-export const readingsLine = (fix) => fix
-  ? [fix.alt != null ? `Alt ${Math.round(fix.alt)} m GPS` : null, `±${Math.max(1, Math.round(fix.acc))} m`].filter(Boolean).join(' · ')
-  : null;
+export function readingsLine(fix) {
+  if (!fix) return null;
+  const parts = [fix.alt != null ? `Alt ${Math.round(fix.alt)} m GPS` : null, fix.acc != null ? `±${Math.max(1, Math.round(fix.acc))} m` : null].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
+}
 
 /** st: {fix, address, map, mapWide, site}. Overrides let the template thumbnails try other looks. */
 export function buildModel(S, st, date, overrides = {}) {
@@ -19,7 +21,7 @@ export function buildModel(S, st, date, overrides = {}) {
     timestamp: S.showTime ? formatDate(S.dateFormat, date) : null,
     clockTime: S.showTime ? formatDate(timePat, date) : null,
     clockDate: S.showTime ? formatDate(splitClock(S.dateFormat)[0], date) : null,
-    address: S.showAddress && S.lookup ? st.address || 'Fetching location...' : null,
+    address: S.showAddress ? st.address || (S.lookup ? 'Fetching location...' : null) : null,
     coordinates: S.showCoords && f ? coordinateText(f.lat, f.lon, S.coordStyle) : null,
     readings: S.showReadings ? readingsLine(f) : null,
     site: S.showSite && st.site ? st.site : null,

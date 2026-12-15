@@ -11,6 +11,8 @@ export const defaults = {
   showReadings: false, showSite: true, note: '',
   // formats and services
   dateFormat: 'yyyy/MM/dd HH:mm', coordStyle: 'mgrs', lookup: true,
+  // manual position and time (instead of the GPS and the clock)
+  manual: false, mLat: '', mLon: '', mAddress: '', mDate: '', mTime: '',
 };
 
 const KEY = 'geocapture.settings';

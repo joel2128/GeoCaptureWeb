@@ -5,7 +5,9 @@ import { mix, split } from './colors.js';
 import { buildModel } from './model.js';
 import { drawStamp } from './stamp.js';
 import { templateThumb } from './thumbs.js';
-import { st, VERSION } from './state.js';
+import { VERSION, st } from './state.js';
+import { current, effectiveFix } from './source.js';
+import * as Sites from './sites.js';
 
 const $ = (id) => document.getElementById(id);
 const syncs = [];
@@ -43,9 +45,9 @@ function toggle(text, key, sub) {
   return h('label', { class: 'row2' }, h('span', {}, text, sub ? h('small', {}, sub) : null), box);
 }
 
-function textField(key, placeholder, maxlength) {
-  const el = h('input', { type: 'text', placeholder, maxlength });
-  el.addEventListener('input', () => { active = el; set({ [key]: el.value }); active = null; });
+function textField(key, placeholder, maxlength, event = 'input', type = 'text') {
+  const el = h('input', { type, placeholder, maxlength });
+  el.addEventListener(event, () => { active = el; set({ [key]: el.value }); active = null; });
   syncs.push(() => { if (active !== el && el.value !== S[key]) el.value = S[key]; });
   return el;
 }
@@ -87,6 +89,38 @@ function swatches(key) {
   return el;
 }
 
+
+// ---- saved sites --------------------------------------------------------------------------
+function siteCard() {
+  let name = '', radius = 150;
+  const listEl = h('div');
+  const nameEl = h('input', { type: 'text', placeholder: 'Site name, e.g. Main gate', maxlength: 40 });
+  nameEl.addEventListener('input', () => { name = nameEl.value; });
+  const warn = h('p', { class: 'warn' }); warn.hidden = true;
+  const drawList = () => {
+    listEl.replaceChildren(...(Sites.list().length ? Sites.list().map((s) =>
+      h('div', { class: 'siteRow' },
+        h('span', {}, s.name, h('small', {}, `${s.radius} m · ${s.lat.toFixed(5)}, ${s.lon.toFixed(5)}`)),
+        h('button', { onclick: () => Sites.remove(s.id), 'aria-label': 'Delete ' + s.name }, '✕')))
+      : [h('p', { class: 'sub' }, 'No sites yet.')]));
+  };
+  Sites.onSitesChange(drawList); drawList();
+  return h('div', {},
+    h('p', { class: 'sub' }, 'When you take a photo inside a site’s circle, its name goes on the stamp.'),
+    listEl,
+    label('Add a site at my position'),
+    nameEl,
+    label('Radius'),
+    seg(Sites.RADII.map((r) => [r, r + ' m']), () => radius, (v) => { radius = v; syncs.forEach((f) => f()); }),
+    h('button', { class: 'ghost', onclick: () => {
+      const f = effectiveFix();
+      if (!f) { warn.textContent = 'Waiting for a position.'; warn.hidden = false; return; }
+      if (!name.trim()) { warn.textContent = 'Give the site a name.'; warn.hidden = false; return; }
+      warn.hidden = true; Sites.add(name, f.lat, f.lon, radius); name = ''; nameEl.value = '';
+    } }, 'Add site here'),
+    warn);
+}
+
 // ---- building the panel -------------------------------------------------------------------
 
 let thumbBox, built = false;
@@ -125,6 +159,36 @@ function build() {
       label('Site name and coordinates color'), spectrum('accent'),
       h('button', { class: 'ghost', onclick: () => set({ textColor: defaults.textColor, accent: defaults.accent, badgeColor: defaults.badgeColor }) }, 'Default colors')),
 
+
+    card('Location & time',
+      seg([[false, 'Automatic (GPS)'], [true, 'Manual']], () => S.manual, (v) => set({ manual: v })),
+      (() => {
+        const box = h('div',
+          label('Latitude'), textField('mLat', 'e.g. 14.58260', 14, 'change'),
+          label('Longitude'), textField('mLon', 'e.g. 120.97675', 14, 'change'),
+          h('button', { class: 'ghost', onclick: () => {
+            const f = st.fix; if (f) set({ mLat: f.lat.toFixed(6), mLon: f.lon.toFixed(6) });
+          } }, 'Use my current position'),
+          label('Address (optional)'), textField('mAddress', 'Looked up from the position if empty', 120, 'change'),
+          label('Date'), textField('mDate', '', 10, 'change', 'date'),
+          label('Time'), textField('mTime', '', 5, 'change', 'time'),
+          h('button', { class: 'ghost', onclick: () => {
+            const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
+            set({ mDate: `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`, mTime: `${p2(d.getHours())}:${p2(d.getMinutes())}` });
+          } }, 'Set date and time to now'),
+          h('p', { class: 'sub' }, 'Leave the date empty to use the clock. A manual location has no GPS accuracy or saved site.'));
+        const warn = h('p', { class: 'warn' }, 'Enter a latitude from -90 to 90 and a longitude from -180 to 180.');
+        box.append(warn);
+        syncs.push(() => {
+          box.hidden = !S.manual;
+          const bad = S.manual && !(S.mLat.trim() && S.mLon.trim() && Math.abs(parseFloat(S.mLat)) <= 90 && Math.abs(parseFloat(S.mLon)) <= 180);
+          warn.hidden = !bad;
+        });
+        return box;
+      })()),
+
+    card('Saved sites', siteCard()),
+
     card('Show on stamp',
       toggle('Badge / label', 'showBadge'),
       textField('badgeText', 'Badge text', 24),
@@ -160,7 +224,8 @@ function build() {
 // ---- the preview and thumbnails -----------------------------------------------------------
 
 function paintThumbs() {
-  thumbButtons.forEach(([t, b]) => { b.querySelector('canvas')?.remove(); b.prepend(templateThumb(t, S, st, 170, 104)); });
+  const c = current();
+  thumbButtons.forEach(([t, b]) => { b.querySelector('canvas')?.remove(); b.prepend(templateThumb(t, S, c.ctx, 170, 104, c.date)); });
 }
 
 function paintPreview() {
@@ -182,7 +247,8 @@ function paintPreview() {
     bg.addColorStop(0, '#6f8fb0'); bg.addColorStop(0.6, '#9a9272'); bg.addColorStop(1, '#4b4638');
     c.fillStyle = bg; c.fillRect(0, 0, r.width, r.height);
   }
-  drawStamp(c, buildModel(S, st, new Date()), r.width, r.height);
+  const now = current();
+  drawStamp(c, buildModel(S, now.ctx, now.date), r.width, r.height);
 }
 
 let timer = null;

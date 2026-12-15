@@ -17,7 +17,9 @@
 <body>
 <div id="app">
   <header class="top">
-    <span class="spacer"></span>
+    <button id="importBtn" class="icon" aria-label="Import a photo">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg>
+    </button>
     <div class="chip"><i id="gpsDot"></i><span id="gpsText">Finding GPS…</span></div>
     <button id="settingsBtn" class="icon" aria-label="Stamp settings">
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
@@ -61,6 +63,15 @@
     </div>
     <p class="hint">Tap Save, then choose “Save Image”.</p>
   </section>
+
+  <section id="import" class="sheet" hidden>
+    <div class="panelBar"><h3>Import photo</h3></div>
+    <canvas id="importCanvas" class="importCanvas"></canvas>
+    <p id="importInfo" class="hint"></p>
+    <div id="importSrc" class="seg"><button data-s="photo">From the photo</button><button data-s="current">Current position and time</button></div>
+    <div class="row"><button id="importCancel">Cancel</button><button id="importSave" class="primary">Stamp photo</button></div>
+  </section>
+  <input id="importFile" type="file" accept="image/*" hidden>
 
   <section id="panel" class="panel" hidden>
     <div class="panelTop">
