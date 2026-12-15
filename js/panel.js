@@ -148,6 +148,7 @@ function build() {
       seg([[false, 'Square'], [true, 'Round']], () => S.roundMap, (v) => set({ roundMap: v })),
       label('Stamp position'),
       seg([[false, 'Bottom'], [true, 'Top']], () => S.stampTop, (v) => set({ stampTop: v })),
+      toggle('Turn the stamp with the phone', 'autoRotate', 'Uses the motion sensor, even when the screen is locked to portrait'),
       label('Stamp size'),
       seg([['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']], () => S.stampSize, (v) => set({ stampSize: v })),
       label('Background darkness', () => (S.panel < 0 ? 'Auto' : S.panel + ' %')),

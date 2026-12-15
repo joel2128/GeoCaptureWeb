@@ -364,14 +364,25 @@ export function stampHeight(m, areaW, areaH) {
 export const applyToPhoto = (ctx, m, w, h) => drawStamp(ctx, m, w, h);
 
 /** Redraws a canvas that covers the whole picture area (the live preview). */
-export function drawLive(canvas, m, cssW, cssH) {
+export function drawLive(canvas, m, cssW, cssH, tilt = 0) {
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr);
   canvas.style.width = cssW + 'px'; canvas.style.height = cssH + 'px';
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cssW, cssH);
-  drawStamp(ctx, m, cssW, cssH);
+  if (!tilt) { drawStamp(ctx, m, cssW, cssH); return; }
+  // The phone is turned: lay the stamp out on the picture as it will be saved (upright), then turn it back onto the screen.
+  const odd = tilt % 180 !== 0, fw = odd ? cssH : cssW, fh = odd ? cssW : cssH;
+  ctx.translate(cssW / 2, cssH / 2); ctx.rotate((-tilt * Math.PI) / 180); ctx.translate(-fw / 2, -fh / 2);
+  drawStamp(ctx, m, fw, fh);
+}
+
+/** A point on the screen -> the same point on the upright picture (for taps). */
+export function toUpright(x, y, cssW, cssH, tilt) {
+  const odd = tilt % 180 !== 0, fw = odd ? cssH : cssW, fh = odd ? cssW : cssH;
+  const a = (tilt * Math.PI) / 180, dx = x - cssW / 2, dy = y - cssH / 2;
+  return { x: dx * Math.cos(a) - dy * Math.sin(a) + fw / 2, y: dx * Math.sin(a) + dy * Math.cos(a) + fh / 2, fw, fh };
 }
 
 export { splitClock };

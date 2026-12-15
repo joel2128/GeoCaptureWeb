@@ -1,6 +1,6 @@
 import { timestampText } from './mgrs.js';
 import { addExif } from './exif.js';
-import { drawStamp, drawLive, stampHeight, wantsWideMap } from './stamp.js';
+import { drawStamp, drawLive, stampHeight, wantsWideMap, toUpright } from './stamp.js';
 import { mapPicture, lookupAddress, metres } from './geo.js';
 import { settings as S, set, onChange } from './settings.js';
 import { buildModel } from './model.js';
@@ -14,6 +14,7 @@ import { Recorder, cropFor, extensionFor, isLandscape } from './record.js';
 import * as Store from './store.js';
 import { makeThumb } from './store.js';
 import { initGallery } from './gallery.js';
+import { getTilt, onTilt, startMotion } from './orient.js';
 import { initPicker } from './picker.js';
 import { initPhotoMap, openPhotoMap } from './photomap.js';
 import { current, manualFix, effectiveFix } from './source.js';
@@ -91,7 +92,15 @@ function startLocation() {
 }
 
 // ---------- the live stamp ----------
-function redraw() { drawLive(stampCanvas, model(), viewport.clientWidth, viewport.clientHeight); }
+const tiltNow = () => (S.autoRotate ? getTilt() : 0);
+function redraw() { drawLive(stampCanvas, model(), viewport.clientWidth, viewport.clientHeight, tiltNow()); }
+onTilt(() => { redraw(); rec.invalidate(); });
+// iPhone only allows the motion sensor after a tap
+const askMotion = async () => {
+  document.removeEventListener('pointerdown', askMotion, true);
+  if ((await startMotion()) === 'denied') toast('Motion is off, so the stamp will not turn with the phone');
+};
+document.addEventListener('pointerdown', askMotion, true);
 setInterval(() => { redraw(); if (!$('strip').hidden) refreshStrip(); }, 1000);
 addEventListener('resize', redraw);
 onChange((patch) => {
@@ -130,9 +139,10 @@ $('stripDone').onclick = () => showStrip(false);
 $('settingsBtn').onclick = () => { showStrip(false); openPanel(); };
 // Tapping the stamp opens the quick templates, like on Android
 viewport.addEventListener('click', (e) => {
-  const r = viewport.getBoundingClientRect(), y = e.clientY - r.top;
-  const h = stampHeight(model(), r.width, r.height);
-  if (S.stampTop ? y <= h : y >= r.height - h) showStrip(true);
+  const r = viewport.getBoundingClientRect();
+  const p = toUpright(e.clientX - r.left, e.clientY - r.top, r.width, r.height, tiltNow());
+  const h = stampHeight(model(), p.fw, p.fh);
+  if (S.stampTop ? p.y <= h : p.y >= p.fh - h) showStrip(true);
 });
 
 // ---------- camera ----------
@@ -225,10 +235,13 @@ async function takePhoto() {
   flashScreen();
   // The same crop the preview shows: centre of the picture, 3:4, then zoomed in.
   const { sx, sy, cw, ch } = cropFor(vw, vh, cam.zoom, isLandscape());
-  const W = Math.round(cw), H = Math.round(ch);
+  const bw = Math.round(cw), bh = Math.round(ch), t = tiltNow();
+  const W = t % 180 ? bh : bw, H = t % 180 ? bw : bh;     // turned a quarter: the picture is on its side
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
-  ctx.drawImage(video, sx, sy, cw, ch, 0, 0, W, H);
+  ctx.translate(W / 2, H / 2); ctx.rotate((t * Math.PI) / 180);
+  ctx.drawImage(video, sx, sy, cw, ch, -bw / 2, -bh / 2, bw, bh);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   const c = current(new Date());
   drawStamp(ctx, buildModel(S, c.ctx, c.date), W, H);
   const blob = await stamped(canvas, c);
@@ -244,7 +257,7 @@ function flashScreen() {
 
 // ---------- video ----------
 const rec = new Recorder({
-  video, getZoom: () => cam.zoom,
+  video, getZoom: () => cam.zoom, getTilt: tiltNow,
   getModel: (d) => { const c = current(d); return buildModel(S, c.ctx, c.date); },
 });
 onChange(() => rec.invalidate());

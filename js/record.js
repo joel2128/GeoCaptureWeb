@@ -17,8 +17,8 @@ export const extensionFor = (mime) => (mime.includes('mp4') ? 'mp4' : 'webm');
 
 export class Recorder {
   /** getModel(now) -> the stamp model for that moment. getZoom() -> current zoom. */
-  constructor({ video, getZoom, getModel }) {
-    Object.assign(this, { video, getZoom, getModel });
+  constructor({ video, getZoom, getModel, getTilt = () => 0 }) {
+    Object.assign(this, { video, getZoom, getModel, getTilt });
     this.active = false;
     this.dirty = true;
   }
@@ -38,7 +38,10 @@ export class Recorder {
     const crop = cropFor(v.videoWidth, v.videoHeight, 1, this.landscape);
     const long = Math.min(1440, Math.floor(Math.max(crop.cw, crop.ch) / 2) * 2);
     const short = Math.round((long * 3) / 4 / 2) * 2;
-    const W = this.landscape ? long : short, H = this.landscape ? short : long;
+    this.bw = this.landscape ? long : short; this.bh = this.landscape ? short : long;
+    // If the phone is turned a quarter when recording starts, the video is on its side (fixed for the whole video).
+    this.tilt = this.getTilt();
+    const W = this.tilt % 180 ? this.bh : this.bw, H = this.tilt % 180 ? this.bw : this.bh;
     this.W = W; this.H = H;
     this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = H;
     // Safari only records a canvas that is part of the page
@@ -72,7 +75,10 @@ export class Recorder {
     const v = this.video;
     if (v.videoWidth) {
       const { sx, sy, cw, ch } = cropFor(v.videoWidth, v.videoHeight, this.getZoom(), this.landscape);
-      this.ctx.drawImage(v, sx, sy, cw, ch, 0, 0, this.W, this.H);
+      const c = this.ctx;
+      c.save(); c.translate(this.W / 2, this.H / 2); c.rotate((this.tilt * Math.PI) / 180);
+      c.drawImage(v, sx, sy, cw, ch, -this.bw / 2, -this.bh / 2, this.bw, this.bh);
+      c.restore();
       const now = performance.now();
       if (this.dirty || now - this.layerTime > 500) {
         const l = this.layer.getContext('2d');
