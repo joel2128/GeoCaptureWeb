@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 const MAX_PIXELS = 16_000_000;   // Safari cannot draw bigger pictures than this
 let imp = null;
 
-export function initImport({ showReview, fileName, toast }) {
+export function initImport({ showReview, fileName, toast, keep }) {
   $('importBtn').onclick = () => $('importFile').click();
   $('importFile').onchange = async (e) => {
     const file = e.target.files[0];
@@ -19,7 +19,7 @@ export function initImport({ showReview, fileName, toast }) {
     if (file) await open(file, toast);
   };
   $('importCancel').onclick = close;
-  $('importSave').onclick = () => save(showReview, fileName, toast);
+  $('importSave').onclick = () => save(showReview, fileName, toast, keep);
   document.querySelectorAll('#importSrc button').forEach((b) => {
     b.onclick = () => { if (imp) { imp.source = b.dataset.s; prepare(); } };
   });
@@ -95,7 +95,7 @@ function render() {
   if (imp.ctx.fix && S.showMap && !imp.ctx.mapWide && wantsWideMap(buildModel(S, imp.ctx, imp.date))) fetchMaps(imp.gen);
 }
 
-async function save(showReview, fileName, toast) {
+async function save(showReview, fileName, toast, keep) {
   if (!imp) return;
   const canvas = document.createElement('canvas');
   canvas.width = imp.W; canvas.height = imp.H;
@@ -104,6 +104,8 @@ async function save(showReview, fileName, toast) {
   if (!blob) return toast('Could not make the picture');
   const f = imp.ctx.fix, date = imp.date;
   const bytes = addExif(new Uint8Array(await blob.arrayBuffer()), { date, lat: f?.lat, lon: f?.lon, alt: f?.alt, fix: date });
+  const out = new Blob([bytes], { type: 'image/jpeg' });
+  if (S.keepCopy) keep({ kind: 'photo', blob: out, name: fileName(date), date, canvas, w: imp.W, h: imp.H, c: { ctx: imp.ctx, date } });
   close();
-  showReview(new Blob([bytes], { type: 'image/jpeg' }), fileName(date));
+  showReview(out, fileName(date));
 }

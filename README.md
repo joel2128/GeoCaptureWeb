@@ -1,7 +1,15 @@
 # GeoCapture Web
 
-Browser version of the GeoCapture camera, for iPhone Safari (and any phone browser). Step 1: camera and GPS stamp.
+Browser version of the GeoCapture camera, for iPhone Safari (and any phone browser).
 Plain HTML and JavaScript, no build step. Camera and location only work over HTTPS (or `localhost`).
+
+## What it does
+- Photos and video with the GPS stamp, 1x/2x/5x digital zoom and pinch zoom, a photo while recording
+- 10 stamp templates (quick strip on the camera screen, tap the stamp to open it), and customizing:
+  map position and shape, stamp at top or bottom, background darkness, size, full-spectrum colors, what to show
+- Saved sites, manual position and time, import a photo (uses the photo's own GPS and date)
+- Gallery (by day, search, select, share, delete) and a photo map with a date filter and sharing
+- GPS, date and time are written into every saved photo's EXIF data
 
 ## Try it on a computer
     cd GeoCaptureWeb && python3 -m http.server 8000
@@ -18,5 +26,7 @@ The files must be served from an HTTPS address. The simplest free way is GitHub 
     node test/test.mjs some.jpg out.jpg      (MGRS values, and writes GPS EXIF into out.jpg)
 
 ## Limits of a web app on iPhone
-Zoom is digital (a crop). No tap-to-focus or AE/AF lock. Saving goes through the Share sheet ("Save Image").
-Mini map and address come from OpenStreetMap and send the position there; both can be switched off in Settings.
+Zoom is digital (a crop). No tap-to-focus or AE/AF lock, no compass.
+Saving goes through the Share sheet ("Save Image" / "Save Video"). The gallery and photo map only show copies
+kept inside the app (stored on the phone; Safari may clear them after a while if the app is not on the Home Screen).
+Mini map, map pictures and the address come from OpenStreetMap and send the position there; each can be switched off.

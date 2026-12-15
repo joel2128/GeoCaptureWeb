@@ -1,7 +1,7 @@
 // Keeps the app itself available offline. Photos, maps and addresses are never cached here.
-const CACHE = 'geocapture-v3';
+const CACHE = 'geocapture-v5';
 const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'js/app.js', 'js/mgrs.js', 'js/exif.js',
-  'js/stamp.js', 'js/geo.js', 'js/colors.js', 'js/templates.js', 'js/settings.js', 'js/model.js', 'js/state.js', 'js/thumbs.js', 'js/panel.js', 'js/source.js', 'js/sites.js', 'js/import.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
+  'js/stamp.js', 'js/geo.js', 'js/colors.js', 'js/templates.js', 'js/settings.js', 'js/model.js', 'js/state.js', 'js/thumbs.js', 'js/panel.js', 'js/source.js', 'js/sites.js', 'js/import.js', 'js/record.js', 'js/store.js', 'js/gallery.js', 'js/photomap.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {
@@ -11,7 +11,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then((res) => {
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((res) => {
     const copy = res.clone();
     caches.open(CACHE).then((c) => c.put(e.request, copy));
     return res;

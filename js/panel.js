@@ -8,6 +8,7 @@ import { templateThumb } from './thumbs.js';
 import { VERSION, st } from './state.js';
 import { current, effectiveFix } from './source.js';
 import * as Sites from './sites.js';
+import * as Store from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const syncs = [];
@@ -210,6 +211,18 @@ function build() {
       })(),
       label('Coordinates'),
       seg([['mgrs', 'MGRS'], ['latlong', 'Lat / Long']], () => S.coordStyle, (v) => set({ coordStyle: v }))),
+
+    card('Gallery',
+      toggle('Keep a copy in the app gallery', 'keepCopy', 'Stored only on this phone, so the gallery and the photo map can show your pictures.'),
+      (() => {
+        const info = h('p', { class: 'sub' }, 'Counting…');
+        const count = async () => { const all = await Store.all(); const mb = all.reduce((t, i) => t + i.blob.size, 0) / 1048576; info.textContent = `${all.length} in the gallery, about ${mb.toFixed(1)} MB.`; };
+        Store.onStoreChange(() => { if (panelOpen()) count(); });
+        count();
+        return h('div', {}, info, h('button', { class: 'ghost', onclick: async () => {
+          if (confirm('Delete every photo and video from the app gallery? Copies you saved to Photos are not touched.')) { await Store.clear(); count(); }
+        } }, 'Delete all gallery copies'));
+      })()),
 
     card('Privacy',
       toggle('Look up the street address', 'lookup', 'Sends your position to OpenStreetMap to get the address.'),

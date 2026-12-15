@@ -10,11 +10,16 @@ import { templateThumb } from './thumbs.js';
 import { openPanel, repaintPanel } from './panel.js';
 import * as Sites from './sites.js';
 import { initImport } from './import.js';
+import { Recorder, cropFor, extensionFor } from './record.js';
+import * as Store from './store.js';
+import { makeThumb } from './store.js';
+import { initGallery } from './gallery.js';
+import { initPhotoMap, openPhotoMap } from './photomap.js';
 import { current, manualFix, effectiveFix } from './source.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video'), viewport = $('viewport'), stampCanvas = $('stamp');
-const cam = { stream: null, facing: 'environment', zoom: 1, blob: null, name: '' };
+const cam = { stream: null, facing: 'environment', zoom: 1, blob: null, name: '', mode: 'photo' };
 
 // For testing in a desktop browser: ?demo=14.5826,120.97675 pretends to be at that place.
 const demo = new URLSearchParams(location.search).get('demo');
@@ -181,50 +186,132 @@ viewport.addEventListener('touchmove', (e) => {
 }, { passive: true });
 viewport.addEventListener('touchend', () => { pinch = null; }, { passive: true });
 
+// ---------- keeping copies in the app ----------
+/** Puts a copy of a finished photo or video in the app's own gallery. canvas is anything drawable, for the thumbnail. */
+export async function keep({ kind, blob, name, date, canvas, w, h, c, duration = 0 }) {
+  const f = c.ctx.fix;
+  const thumb = await makeThumb(canvas, w, h);
+  return Store.add({
+    kind, blob, thumb, name, date: date.getTime(), w, h, duration,
+    lat: f?.lat ?? null, lon: f?.lon ?? null, alt: f?.alt ?? null, address: c.ctx.address || null, site: c.ctx.site || null,
+  });
+}
+
 // ---------- taking the photo ----------
-/** Shows the finished picture with the Save button. */
+/** Shows the finished picture or video with the Save button. */
 export function showReview(blob, name) {
   cam.blob = blob; cam.name = name;
-  $('reviewImg').src = URL.createObjectURL(blob);
+  const video = blob.type.startsWith('video');
+  const url = URL.createObjectURL(blob);
+  $('reviewImg').hidden = video; $('reviewVideo').hidden = !video;
+  if (video) $('reviewVideo').src = url; else $('reviewImg').src = url;
+  $('reviewHint').textContent = video ? 'Tap Save, then choose “Save Video”.' : 'Tap Save, then choose “Save Image”.';
   $('review').hidden = false;
 }
 export const fileName = (d) => 'GeoCapture_' + timestampText(d).replace(/\D/g, '').replace(/^(\d{8})/, '$1_') + '.jpg';
 
-function takePhoto() {
+async function stamped(canvas, c, w, h) {
+  const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.92));
+  if (!blob) return null;
+  const f = c.ctx.fix;
+  const info = { date: c.date, lat: f?.lat, lon: f?.lon, alt: f?.alt, fix: f?.time };
+  return new Blob([addExif(new Uint8Array(await blob.arrayBuffer()), info)], { type: 'image/jpeg' });
+}
+
+async function takePhoto() {
   const vw = video.videoWidth, vh = video.videoHeight;
   if (!vw || !vh) return toast('Camera is not ready');
-  const flash = document.createElement('div'); flash.className = 'flash'; viewport.appendChild(flash);
-  setTimeout(() => flash.remove(), 300);
-
+  flashScreen();
   // The same crop the preview shows: centre of the picture, 3:4, then zoomed in.
-  const aspect = 3 / 4;
-  let cw = vw / vh > aspect ? vh * aspect : vw, ch = vw / vh > aspect ? vh : vw / aspect;
-  cw /= cam.zoom; ch /= cam.zoom;
+  const { sx, sy, cw, ch } = cropFor(vw, vh, cam.zoom);
   const W = Math.round(cw), H = Math.round(ch);
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
-  ctx.drawImage(video, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, W, H);
-  const now = new Date(), c = current(now), f = c.ctx.fix;
+  ctx.drawImage(video, sx, sy, cw, ch, 0, 0, W, H);
+  const c = current(new Date());
   drawStamp(ctx, buildModel(S, c.ctx, c.date), W, H);
-
-  canvas.toBlob(async (blob) => {
-    if (!blob) return toast('Could not take the photo');
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    const info = { date: c.date, lat: f?.lat, lon: f?.lon, alt: f?.alt, fix: f?.time };
-    showReview(new Blob([addExif(bytes, info)], { type: 'image/jpeg' }), fileName(c.date));
-  }, 'image/jpeg', 0.92);
+  const blob = await stamped(canvas, c);
+  if (!blob) return toast('Could not take the photo');
+  if (S.keepCopy) keep({ kind: 'photo', blob, name: fileName(c.date), date: c.date, canvas, w: W, h: H, c });
+  showReview(blob, fileName(c.date));
 }
-$('shutter').onclick = takePhoto;
-$('reviewClose').onclick = () => { $('review').hidden = true; URL.revokeObjectURL($('reviewImg').src); };
+
+function flashScreen() {
+  const flash = document.createElement('div'); flash.className = 'flash'; viewport.appendChild(flash);
+  setTimeout(() => flash.remove(), 300);
+}
+
+// ---------- video ----------
+const rec = new Recorder({
+  video, getZoom: () => cam.zoom,
+  getModel: (d) => { const c = current(d); return buildModel(S, c.ctx, c.date); },
+});
+onChange(() => rec.invalidate());
+let recTimer = null, recStart = null;
+const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+function setMode(mode) {
+  cam.mode = mode;
+  document.querySelectorAll('#modeRow button').forEach((b) => b.classList.toggle('on', b.dataset.m === mode));
+  $('shutter').classList.toggle('video', mode === 'video');
+}
+document.querySelectorAll('#modeRow button').forEach((b) => { b.onclick = () => setMode(b.dataset.m); });
+
+function recordingUi(on) {
+  $('shutter').classList.toggle('recording', on);
+  $('modeRow').hidden = on; $('tplBtn').hidden = on; $('stillBtn').hidden = !on; $('recTimer').hidden = !on;
+  ['flip', 'importBtn', 'settingsBtn', 'galBtn', 'mapBtn'].forEach((id) => { $(id).disabled = on; });
+}
+
+async function toggleRecording() {
+  if (rec.active) return stopRecording();
+  const c = current(new Date());
+  try { await rec.start(); } catch (e) { return toast(e.message || 'Could not start recording'); }
+  recStart = c;
+  recordingUi(true);
+  $('recTime').textContent = '00:00';
+  recTimer = setInterval(() => { $('recTime').textContent = mmss(rec.elapsed); }, 250);
+  if (rec.noAudio) toast('No microphone access, so this video has no sound');
+}
+
+async function stopRecording() {
+  clearInterval(recTimer);
+  const r = await rec.stop();
+  recordingUi(false);
+  const c = recStart, name = fileName(c.date).replace(/\.jpg$/, '.' + extensionFor(r.mime));
+  if (!r.blob.size) { r.cleanup(); return toast('Nothing was recorded'); }
+  if (S.keepCopy) await keep({ kind: 'video', blob: r.blob, name, date: c.date, canvas: r.frame, w: r.w, h: r.h, c, duration: r.duration });
+  r.cleanup();
+  showReview(r.blob, name);
+}
+
+/** A photo from the recording itself, with the stamp, saved to the app gallery while the video keeps going. */
+$('stillBtn').onclick = async () => {
+  if (!rec.active) return;
+  const c = current(new Date());
+  const canvas = rec.canvas;
+  const blob = await stamped(canvas, c);
+  if (!blob) return toast('Could not take the photo');
+  flashScreen();
+  const id = await keep({ kind: 'photo', blob, name: fileName(c.date), date: c.date, canvas, w: rec.W, h: rec.H, c });
+  toast(id ? 'Photo saved in the app gallery' : 'Not enough space to keep the photo');
+};
+
+$('shutter').onclick = () => (cam.mode === 'video' ? toggleRecording() : takePhoto());
+$('reviewClose').onclick = () => {
+  $('review').hidden = true;
+  const v = $('reviewVideo'); v.pause(); v.removeAttribute('src'); v.load();
+  URL.revokeObjectURL($('reviewImg').src);
+};
 $('reviewSave').onclick = async () => {
-  const file = new File([cam.blob], cam.name, { type: 'image/jpeg' });
+  const file = new File([cam.blob], cam.name, { type: cam.blob.type });
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
     else {
       const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
       toast('Saved to your downloads');
     }
-  } catch (err) { if (err.name !== 'AbortError') toast('Could not save the photo'); }
+  } catch (err) { if (err.name !== 'AbortError') toast('Could not save'); }
 };
 
 export function toast(text) {
@@ -233,7 +320,9 @@ export function toast(text) {
 }
 
 // ---------- go ----------
-initImport({ showReview, fileName, toast });
+initImport({ showReview, fileName, toast, keep });
+initGallery({ toast, showOnMap: (item) => openPhotoMap(item) });
+initPhotoMap({ toast });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 if (!navigator.mediaDevices?.getUserMedia) showGate({ name: 'SecurityError' });
 else startCamera();
@@ -241,4 +330,4 @@ startLocation();
 updateChip(); updateSite();
 redraw();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !cam.stream) startCamera(); });
-window.__geocapture = { version: VERSION, current };
+window.__geocapture = { version: VERSION, current, rec };
