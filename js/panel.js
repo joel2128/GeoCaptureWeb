@@ -225,6 +225,7 @@ function build() {
       textField('badgeText', 'Badge text', 24),
       toggle('Date & time', 'showTime'),
       toggle('Altitude and accuracy', 'showReadings'),
+      toggle('Compass direction', 'showCompass', 'Which way the camera faces, e.g. 123° SE. Degrees from magnetic north. Needs the motion permission.'),
       toggle('Saved site name', 'showSite'),
       label('Note'), textField('note', 'A line of your own text', 80)),
 
@@ -249,13 +250,22 @@ function build() {
         } }, 'Delete all gallery copies'));
       })()),
 
+    card('About',
+      h('div', { class: 'about' },
+        h('b', {}, 'GeoCapture'),
+        h('span', {}, 'Geotagged photos and video with a stamp of where and when they were taken. Web version ' + VERSION + '.'),
+        h('hr'),
+        h('span', {}, 'Developed by ', h('b', {}, 'Joel Marinay')),
+        h('span', {}, '© 2026 Joel Marinay. All rights reserved.'),
+        h('hr'),
+        h('small', {}, 'Map data © OpenStreetMap contributors. Addresses by Nominatim. Photos, videos and settings stay on this phone.'))),
+
     h('button', { class: 'ghost', onclick: () => { if (confirm('Put every setting back to how it started?')) reset(); } }, 'Reset all stamp settings'),
-    h('p', { class: 'hint' }, 'GeoCapture web ' + VERSION),
   );
   // Group the cards into tabs
-  const TABS = [['look', 'Look'], ['content', 'Content'], ['map', 'Map & location'], ['gallery', 'Gallery']];
+  const TABS = [['look', 'Look'], ['content', 'Content'], ['map', 'Map'], ['gallery', 'Gallery'], ['about', 'About']];
   const OF = { Templates: 'look', Customize: 'look', Colors: 'look', 'Show on stamp': 'content', Formats: 'content',
-    'Location & time': 'map', 'Mini map': 'map', 'Address & coordinates': 'map', 'Saved sites': 'map', 'Map data': 'map', Gallery: 'gallery' };
+    'Location & time': 'map', 'Mini map': 'map', 'Address & coordinates': 'map', 'Saved sites': 'map', 'Map data': 'map', Gallery: 'gallery', About: 'about' };
   const cards = [...body.querySelectorAll('.card')];
   cards.forEach((c) => { c.dataset.tab = OF[c.querySelector('h4').textContent] || 'look'; });
   const bar = h('div', { class: 'tabBar' });

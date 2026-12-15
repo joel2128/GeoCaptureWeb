@@ -8,7 +8,7 @@ export const defaults = {
   stampSize: 'small', spacing: 0,
   // what is shown
   showBadge: true, badgeText: 'GeoCapture', showMap: true, showTime: true, showAddress: true, showCoords: true,
-  showReadings: false, showSite: true, note: '',
+  showReadings: false, showCompass: false, showSite: true, note: '',
   // formats and services
   dateFormat: 'yyyy/MM/dd HH:mm', coordStyle: 'mgrs', lookup: true, keepCopy: true, autoRotate: true,
   // manual position and time (instead of the GPS and the clock)

@@ -166,6 +166,7 @@ async function startCamera() {
     }
   } catch (err) { showGate(err); return; }
   $('gate').hidden = true;
+  st.facing = cam.facing;
   video.srcObject = cam.stream;
   await video.play().catch(() => {});
   await findLenses();

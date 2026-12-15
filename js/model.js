@@ -2,10 +2,25 @@
 import { coordinateText } from './mgrs.js';
 import { formatDate, splitClock, STAMP_SIZES } from './templates.js';
 import { wantsWideMap } from './stamp.js';
+import { getHeading } from './orient.js';
+import { st as live } from './state.js';
 
-export function readingsLine(fix) {
-  if (!fix) return null;
-  const parts = [fix.alt != null ? `Alt ${Math.round(fix.alt)} m GPS` : null, fix.acc != null ? `±${Math.max(1, Math.round(fix.acc))} m` : null].filter(Boolean);
+/** Where the camera in use points. The front camera looks the other way. */
+function compassHeading() {
+  const h = getHeading();
+  return h == null ? null : live.facing === 'user' ? (h + 180) % 360 : h;
+}
+
+const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+export const compassText = (h) => { const d = ((Math.round(h) % 360) + 360) % 360; return `${d}° ${POINTS[Math.floor((d + 22) / 45) % 8]}`; };
+
+/** The "Alt 12 m GPS · ±5 m · 123° NE" line. Altitude/accuracy and the compass are separate switches. */
+export function readingsLine(fix, showAlt = true, heading = null) {
+  const parts = [
+    showAlt && fix?.alt != null ? `Alt ${Math.round(fix.alt)} m GPS` : null,
+    showAlt && fix?.acc != null ? `±${Math.max(1, Math.round(fix.acc))} m` : null,
+    heading != null ? compassText(heading) : null,
+  ].filter(Boolean);
   return parts.length ? parts.join(' · ') : null;
 }
 
@@ -23,7 +38,7 @@ export function buildModel(S, st, date, overrides = {}) {
     clockDate: S.showTime ? formatDate(splitClock(S.dateFormat)[0], date) : null,
     address: S.showAddress ? st.address || (S.lookup ? 'Fetching location...' : null) : null,
     coordinates: S.showCoords && f ? coordinateText(f.lat, f.lon, S.coordStyle) : null,
-    readings: S.showReadings ? readingsLine(f) : null,
+    readings: readingsLine(f, S.showReadings, S.showCompass ? compassHeading() : null),
     site: S.showSite && st.site ? st.site : null,
     note: S.note.trim() || null,
     timestampSize: 16, addressSize: 12, coordinatesSize: 12, elementSpacing: S.spacing,

@@ -29,9 +29,41 @@ function setUp(ux, uy) {
   update();
 }
 
+// ---- compass -----------------------------------------------------------------------------
+// Direction the back camera faces, in degrees from MAGNETIC north (a web page cannot know the local correction).
+let heading = null;
+function takeHeading(h) {
+  if (!Number.isFinite(h)) return;
+  h = ((h % 360) + 360) % 360;
+  if (heading == null) { heading = h; return; }
+  let d = h - heading; if (d > 180) d -= 360; if (d < -180) d += 360;
+  heading = (heading + d * 0.25 + 360) % 360;            // smooth out the jitter
+}
+/** From the phone's absolute angles: where its back points (or, lying flat, where its top points). */
+function headingFromAngles(alpha, beta, gamma) {
+  const a = (alpha * Math.PI) / 180, b = (beta * Math.PI) / 180, g = (gamma * Math.PI) / 180;
+  const zE = Math.sin(g) * Math.cos(a) + Math.cos(g) * Math.sin(b) * Math.sin(a);
+  const zN = Math.sin(g) * Math.sin(a) - Math.cos(g) * Math.sin(b) * Math.cos(a);
+  const zU = Math.cos(g) * Math.cos(b);
+  let E = -zE, N = -zN;                                    // the camera looks out of the back: minus z
+  if (Math.abs(zU) > 0.9) { E = -Math.cos(b) * Math.sin(a); N = Math.cos(b) * Math.cos(a); }   // flat: the top
+  return (Math.atan2(E, N) * 180) / Math.PI;
+}
+export const getHeading = () => heading;
+
+function onAbsolute(e) {
+  if (e.alpha == null || e.beta == null || e.gamma == null) return;
+  events++; haveAngles = true;
+  takeHeading(headingFromAngles(e.alpha, e.beta, e.gamma));
+  const b = (e.beta * Math.PI) / 180, g = (e.gamma * Math.PI) / 180;
+  setUp(-Math.cos(b) * Math.sin(g), Math.sin(b));
+}
+
 function onOrientation(e) {
   if (e.beta == null || e.gamma == null) return;
   events++; haveAngles = true;
+  if (typeof e.webkitCompassHeading === 'number') takeHeading(e.webkitCompassHeading);     // iPhone
+  else if (e.absolute && e.alpha != null) takeHeading(headingFromAngles(e.alpha, e.beta, e.gamma));
   const b = (e.beta * Math.PI) / 180, g = (e.gamma * Math.PI) / 180;
   setUp(-Math.cos(b) * Math.sin(g), Math.sin(b));
 }
@@ -56,6 +88,7 @@ export async function startMotion() {
     }
     started = true;
     addEventListener('deviceorientation', onOrientation);
+    addEventListener('deviceorientationabsolute', onAbsolute);
     addEventListener('devicemotion', onMotion);
     screen.orientation?.addEventListener?.('change', update);
     addEventListener('orientationchange', update);

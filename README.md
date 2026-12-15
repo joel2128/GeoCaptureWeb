@@ -26,7 +26,10 @@ The files must be served from an HTTPS address. The simplest free way is GitHub 
     node test/test.mjs some.jpg out.jpg      (MGRS values, and writes GPS EXIF into out.jpg)
 
 ## Limits of a web app on iPhone
-Zoom is digital (a crop). No tap-to-focus or AE/AF lock, no compass.
+Zoom is digital (a crop), except 0.5x on phones with an ultra-wide lens. No tap-to-focus or AE/AF lock. The compass reads degrees from magnetic north (no local correction).
 Saving goes through the Share sheet ("Save Image" / "Save Video"). The gallery and photo map only show copies
 kept inside the app (stored on the phone; Safari may clear them after a while if the app is not on the Home Screen).
 Mini map, map pictures and the address come from OpenStreetMap and send the position there; each can be switched off.
+
+
+Developed by Joel Marinay. © 2026 Joel Marinay. All rights reserved.
