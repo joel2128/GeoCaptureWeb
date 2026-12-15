@@ -1,5 +1,5 @@
 // Keeps the app itself available offline. Photos, maps and addresses are never cached here.
-const CACHE = 'geocapture-v20';
+const CACHE = 'geocapture-v21';
 const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'js/app.js', 'js/mgrs.js', 'js/exif.js',
   'js/stamp.js', 'js/tilecache.js', 'js/geo.js', 'js/colors.js', 'js/templates.js', 'js/settings.js', 'js/model.js', 'js/state.js', 'js/thumbs.js', 'js/panel.js', 'js/source.js', 'js/sites.js', 'js/import.js', 'js/record.js', 'js/store.js', 'js/gallery.js', 'js/photomap.js', 'js/picker.js', 'js/place.js', 'js/tiles.js', 'js/stylemenu.js', 'js/search.js', 'js/orient.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 

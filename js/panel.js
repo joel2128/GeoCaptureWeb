@@ -239,7 +239,9 @@ function build() {
       label('Position'),
       seg(MAP_POSITIONS, () => S.mapPos, (v) => set({ mapPos: v })),
       label('Shape'),
-      seg([[false, 'Square'], [true, 'Round']], () => S.roundMap, (v) => set({ roundMap: v }))),
+      seg([[false, 'Square'], [true, 'Round']], () => S.roundMap, (v) => set({ roundMap: v })),
+      label('Scale (distance across the map)'),
+      seg([[0, 'Standard'], [250, '250 m'], [500, '500 m'], [1000, '1 km'], [2000, '2 km'], [4000, '4 km']], () => S.mapScale, (v) => set({ mapScale: v }))),
 
     card('Address & coordinates',
       toggle('Show the address', 'showAddress'),

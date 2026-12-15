@@ -10,7 +10,7 @@ export const defaults = {
   showBadge: true, badgeText: 'GeoCapture', showMap: true, showTime: true, showAddress: true, showCoords: true,
   showReadings: false, showCompass: false, showDial: true, showSite: true, note: '',
   // formats and services
-  dateFormat: 'yyyy/MM/dd HH:mm', coordStyle: 'mgrs', lookup: true, keepCopy: true, autoRotate: true, mapStyle: 'ghybrid',
+  dateFormat: 'yyyy/MM/dd HH:mm', coordStyle: 'mgrs', lookup: true, keepCopy: true, autoRotate: true, mapStyle: 'ghybrid', mapScale: 0,
   // manual position and time (instead of the GPS and the clock)
   manual: false, mLat: '', mLon: '', mAddress: '', mDate: '', mTime: '',
 };

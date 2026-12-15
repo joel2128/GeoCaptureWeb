@@ -2,6 +2,7 @@ import { pickPlace } from './place.js';
 // The mini map and the street address. Both ask OpenStreetMap services over the internet, so both are optional.
 
 import { styleOf } from './tiles.js';
+import { settings as S } from './settings.js';
 import { getTile } from './tilecache.js';
 
 const TILE = 256;
@@ -22,22 +23,31 @@ function tileImage(style, layer, z, x, y) {
  * Zoom 17 is about 1 m per pixel, so the 440 px square covers roughly 400 m. `w` x `h` are pixels.
  */
 export async function mapPicture(lat, lon, w = 440, h = 440) {
-  const style = styleOf(), ZOOM = Math.min(17, style.max), n = 2 ** ZOOM;
+  const style = styleOf();
+  // The scale setting is the distance across a 440 px square map; the wide map keeps the same metres per pixel.
+  const z = S.mapScale > 0
+    ? Math.min(style.max, Math.max(3, Math.log2((156543.03392 * Math.cos((lat * Math.PI) / 180) * 440) / S.mapScale)))
+    : Math.min(17, style.max);
+  const ZOOM = Math.min(Math.round(z), style.max), n = 2 ** ZOOM, S2 = TILE * 2 ** (z - ZOOM);   // S2: drawn size of one tile
   const fx = ((lon + 180) / 360) * n;
   const fy = ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n;
-  const cx = fx * TILE, cy = fy * TILE;
+  const cx = fx * S2, cy = fy * S2;
   const left = cx - w / 2, top = cy - h / 2;
-  const x0 = Math.floor(left / TILE), x1 = Math.floor((left + w) / TILE);
-  const y0 = Math.floor(top / TILE), y1 = Math.floor((top + h) / TILE);
+  const x0 = Math.floor(left / S2), x1 = Math.floor((left + w) / S2);
+  const y0 = Math.floor(top / S2), y1 = Math.floor((top + h) / S2);
   const jobs = [];
-  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) jobs.push(Promise.all(style.layers.map((_, i) => tileImage(style, i, ZOOM, x, y))).then((imgs) => ({ imgs, x, y })));
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+    if (y < 0 || y >= n) continue;
+    const tx = ((x % n) + n) % n;
+    jobs.push(Promise.all(style.layers.map((_, i) => tileImage(style, i, ZOOM, tx, y))).then((imgs) => ({ imgs, x, y })));
+  }
   const tiles = await Promise.all(jobs);
   if (!tiles.some((t) => t.imgs[0])) return null;      // the base layer must have loaded
   const canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#e6e6e6'; ctx.fillRect(0, 0, w, h);
-  for (const t of tiles) for (const img of t.imgs) if (img) ctx.drawImage(img, t.x * TILE - left, t.y * TILE - top, TILE, TILE);
+  for (const t of tiles) for (const img of t.imgs) if (img) ctx.drawImage(img, t.x * S2 - left, t.y * S2 - top, S2 + 0.5, S2 + 0.5);
   // marker
   ctx.fillStyle = '#e53935'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
   ctx.beginPath(); ctx.arc(w / 2, h / 2, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
