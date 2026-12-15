@@ -2,8 +2,10 @@
 import { drawStamp } from './stamp.js';
 
 /** The part of the camera picture that is shown and saved: the centre 3:4, then zoomed in. */
-export function cropFor(vw, vh, zoom) {
-  const aspect = 3 / 4;
+export const isLandscape = () => matchMedia('(orientation: landscape)').matches;
+
+export function cropFor(vw, vh, zoom, landscape = false) {
+  const aspect = landscape ? 4 / 3 : 3 / 4;
   let cw = vw / vh > aspect ? vh * aspect : vw, ch = vw / vh > aspect ? vh : vw / aspect;
   cw /= zoom; ch /= zoom;
   return { sx: (vw - cw) / 2, sy: (vh - ch) / 2, cw, ch };
@@ -31,8 +33,12 @@ export class Recorder {
     if (mime === null || !window.MediaRecorder) throw new Error('This browser cannot record video');
 
     // 3:4, at most 1080 wide, even numbers for the encoder
-    const crop = cropFor(v.videoWidth, v.videoHeight, 1);
-    const W = Math.min(1080, Math.floor(crop.cw / 2) * 2), H = Math.round((W * 4) / 3 / 2) * 2;
+    // The shape follows how the phone is held when recording starts: 3:4 upright, 4:3 on its side.
+    this.landscape = isLandscape();
+    const crop = cropFor(v.videoWidth, v.videoHeight, 1, this.landscape);
+    const long = Math.min(1440, Math.floor(Math.max(crop.cw, crop.ch) / 2) * 2);
+    const short = Math.round((long * 3) / 4 / 2) * 2;
+    const W = this.landscape ? long : short, H = this.landscape ? short : long;
     this.W = W; this.H = H;
     this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = H;
     // Safari only records a canvas that is part of the page
@@ -65,7 +71,7 @@ export class Recorder {
     if (!this.active) return;
     const v = this.video;
     if (v.videoWidth) {
-      const { sx, sy, cw, ch } = cropFor(v.videoWidth, v.videoHeight, this.getZoom());
+      const { sx, sy, cw, ch } = cropFor(v.videoWidth, v.videoHeight, this.getZoom(), this.landscape);
       this.ctx.drawImage(v, sx, sy, cw, ch, 0, 0, this.W, this.H);
       const now = performance.now();
       if (this.dirty || now - this.layerTime > 500) {

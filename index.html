@@ -97,6 +97,18 @@
     </div>
   </section>
 
+  <section id="picker" class="sheet page mapPage" hidden>
+    <div class="panelBar"><button id="pkClose" class="icon" aria-label="Back">←</button><h3>Pick a place</h3></div>
+    <div class="pkSearch"><input id="pkQuery" type="search" placeholder="Search a place or address"><button id="pkSearch">Search</button></div>
+    <div class="pmBox">
+      <canvas id="pkCanvas"></canvas>
+      <div class="pmZoom"><button id="pkIn">+</button><button id="pkOut">−</button></div>
+    </div>
+    <p id="pkInfo" class="hint"></p>
+    <p id="pkText" class="hint" style="font-weight:700;color:#fff"></p>
+    <div class="row pmBtns"><button id="pkHere">My position</button><button id="pkUse" class="primary">Use this place</button></div>
+  </section>
+
   <section id="photoMap" class="sheet page mapPage" hidden>
     <div class="panelBar"><button id="pmClose" class="icon" aria-label="Back">←</button><h3>Photo map</h3><button id="pmShareMap">Share</button></div>
     <div class="pmFilters">

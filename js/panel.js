@@ -9,6 +9,7 @@ import { VERSION, st } from './state.js';
 import { current, effectiveFix } from './source.js';
 import * as Sites from './sites.js';
 import * as Store from './store.js';
+import { openPicker } from './picker.js';
 
 const $ = (id) => document.getElementById(id);
 const syncs = [];
@@ -164,7 +165,12 @@ function build() {
     card('Location & time',
       seg([[false, 'Automatic (GPS)'], [true, 'Manual']], () => S.manual, (v) => set({ manual: v })),
       (() => {
-        const box = h('div',
+        const box = h('div', {},
+          h('button', { class: 'primary', onclick: () => {
+            const lat = parseFloat(S.mLat), lon = parseFloat(S.mLon);
+            const f = Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : st.fix;
+            openPicker(f, (la, lo) => set({ mLat: la.toFixed(6), mLon: lo.toFixed(6), mAddress: '' }));
+          } }, 'Choose on the map'),
           label('Latitude'), textField('mLat', 'e.g. 14.58260', 14, 'change'),
           label('Longitude'), textField('mLon', 'e.g. 120.97675', 14, 'change'),
           h('button', { class: 'ghost', onclick: () => {

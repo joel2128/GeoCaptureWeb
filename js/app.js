@@ -10,10 +10,11 @@ import { templateThumb } from './thumbs.js';
 import { openPanel, repaintPanel } from './panel.js';
 import * as Sites from './sites.js';
 import { initImport } from './import.js';
-import { Recorder, cropFor, extensionFor } from './record.js';
+import { Recorder, cropFor, extensionFor, isLandscape } from './record.js';
 import * as Store from './store.js';
 import { makeThumb } from './store.js';
 import { initGallery } from './gallery.js';
+import { initPicker } from './picker.js';
 import { initPhotoMap, openPhotoMap } from './photomap.js';
 import { current, manualFix, effectiveFix } from './source.js';
 
@@ -223,7 +224,7 @@ async function takePhoto() {
   if (!vw || !vh) return toast('Camera is not ready');
   flashScreen();
   // The same crop the preview shows: centre of the picture, 3:4, then zoomed in.
-  const { sx, sy, cw, ch } = cropFor(vw, vh, cam.zoom);
+  const { sx, sy, cw, ch } = cropFor(vw, vh, cam.zoom, isLandscape());
   const W = Math.round(cw), H = Math.round(ch);
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
@@ -323,6 +324,7 @@ export function toast(text) {
 initImport({ showReview, fileName, toast, keep });
 initGallery({ toast, showOnMap: (item) => openPhotoMap(item) });
 initPhotoMap({ toast });
+initPicker({ getFix: () => st.fix });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 if (!navigator.mediaDevices?.getUserMedia) showGate({ name: 'SecurityError' });
 else startCamera();
