@@ -298,6 +298,7 @@ async function takePhoto() {
   const blob = await stamped(canvas, c);
   if (!blob) return toast('Could not take the photo');
   if (S.keepCopy) keep({ kind: 'photo', blob, name: fileName(c.date), date: c.date, canvas, w: W, h: H, c });
+  canvas.width = canvas.height = 0;     // the thumbnail is already taken; give the camera-sized picture back to the phone
   showReview(blob, fileName(c.date));
 }
 

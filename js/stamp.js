@@ -386,11 +386,15 @@ export const applyToPhoto = (ctx, m, w, h) => drawStamp(ctx, m, w, h);
 /** Redraws a canvas that covers the whole picture area (the live preview). */
 export function drawLive(canvas, m, cssW, cssH, tilt = 0) {
   const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr);
+  const pw = Math.round(cssW * dpr), ph = Math.round(cssH * dpr);
+  // Setting width/height throws the whole backing picture away, and Safari frees those slowly. Doing it every
+  // second used up memory until Safari quietly drew the canvas at a lower resolution (a blurry stamp). So only on a real size change.
+  if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
   canvas.style.width = cssW + 'px'; canvas.style.height = cssH + 'px';
   const ctx = canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, pw, ph);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, cssW, cssH);
   if (!tilt) { drawStamp(ctx, m, cssW, cssH); return; }
   // The phone is turned: lay the stamp out on the picture as it will be saved (upright), then turn it back onto the screen.
   const odd = tilt % 180 !== 0, fw = odd ? cssH : cssW, fh = odd ? cssW : cssH;

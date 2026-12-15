@@ -106,6 +106,7 @@ async function save(showReview, fileName, toast, keep) {
   const bytes = addExif(new Uint8Array(await blob.arrayBuffer()), { date, lat: f?.lat, lon: f?.lon, alt: f?.alt, fix: date });
   const out = new Blob([bytes], { type: 'image/jpeg' });
   if (S.keepCopy) keep({ kind: 'photo', blob: out, name: fileName(date), date, canvas, w: imp.W, h: imp.H, c: { ctx: imp.ctx, date } });
+  canvas.width = canvas.height = 0;     // the thumbnail is already taken; free the memory
   close();
   showReview(out, fileName(date));
 }

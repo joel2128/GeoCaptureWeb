@@ -102,6 +102,7 @@ export class Recorder {
       this.recorder.onstop = () => {
         this.audio?.getTracks().forEach((t) => t.stop());
         const blob = new Blob(this.chunks, { type: this.mime.split(';')[0] });
+        this.layer.width = this.layer.height = 0;
         const frame = this.canvas;
         resolve({ blob, mime: this.mime.split(';')[0], duration, w: this.W, h: this.H, frame, cleanup: () => frame.remove() });
       };
