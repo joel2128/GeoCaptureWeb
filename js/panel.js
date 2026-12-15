@@ -10,6 +10,7 @@ import { current, effectiveFix } from './source.js';
 import * as Sites from './sites.js';
 import * as Store from './store.js';
 import { openPicker } from './picker.js';
+import { startMotion } from './orient.js';
 
 const $ = (id) => document.getElementById(id);
 const syncs = [];
@@ -149,6 +150,15 @@ function build() {
       label('Stamp position'),
       seg([[false, 'Bottom'], [true, 'Top']], () => S.stampTop, (v) => set({ stampTop: v })),
       toggle('Turn the stamp with the phone', 'autoRotate', 'Uses the motion sensor, even when the screen is locked to portrait'),
+      (() => {
+        const msg = h('p', { class: 'sub' }, '');
+        const b = h('button', { class: 'ghost', onclick: async () => {
+          msg.textContent = 'Checking…';
+          const r = await startMotion();
+          msg.textContent = { working: 'Motion sensor is working. Turn the phone to try it.', denied: 'Motion was refused. In Safari, close this tab, open the page again and tap Allow. Or check Settings → Safari → Motion & Orientation Access.', silent: 'Allowed, but this browser sends no motion data. Safari does; some other iPhone browsers do not.', none: 'This browser has no motion sensor.' }[r];
+        } }, 'Check the motion sensor');
+        return h('div', {}, b, msg);
+      })(),
       label('Stamp size'),
       seg([['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']], () => S.stampSize, (v) => set({ stampSize: v })),
       label('Background darkness', () => (S.panel < 0 ? 'Auto' : S.panel + ' %')),

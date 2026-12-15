@@ -17,8 +17,10 @@ function update() {
   if (cand !== tilt && d < 25) { tilt = cand; listeners.forEach((f) => f(tilt)); }
 }
 
+let events = 0;
 function onMotion(e) {
   const g = e.accelerationIncludingGravity; if (!g || g.x == null || g.y == null) return;
+  events++;
   let ax = g.x * flip, ay = g.y * flip;
   // Phones disagree on the sign. The first time it is held clearly upright, that reading defines "up".
   if (!calibrated && Math.abs(ay) > 7 && Math.abs(ax) < 3 && screenAngle() === 0) { if (ay < 0) flip = -flip; calibrated = true; ay = Math.abs(ay); }
@@ -29,16 +31,19 @@ function onMotion(e) {
 
 /** Starts listening. On iPhone this must come from a tap. Returns 'granted', 'denied' or 'none'. */
 export async function startMotion() {
-  if (started) return 'granted';
   if (typeof DeviceMotionEvent === 'undefined') return 'none';
-  if (typeof DeviceMotionEvent.requestPermission === 'function') {
-    try { if ((await DeviceMotionEvent.requestPermission()) !== 'granted') return 'denied'; } catch { return 'denied'; }
+  if (!started) {
+    if (typeof DeviceMotionEvent.requestPermission === 'function') {
+      try { if ((await DeviceMotionEvent.requestPermission()) !== 'granted') return 'denied'; } catch { return 'denied'; }
+    }
+    started = true;
+    addEventListener('devicemotion', onMotion);
+    screen.orientation?.addEventListener?.('change', update);
+    addEventListener('orientationchange', update);
   }
-  started = true;
-  addEventListener('devicemotion', onMotion);
-  screen.orientation?.addEventListener?.('change', update);
-  addEventListener('orientationchange', update);
-  return 'granted';
+  // Allowed does not mean the browser sends data (some iPhone browsers do not): wait a moment and look.
+  if (!events) await new Promise((r) => setTimeout(r, 1200));
+  return events ? 'working' : 'silent';
 }
 /** Test hook: pretend the phone is turned. */
 export function _setTilt(t) { tilt = t; listeners.forEach((f) => f(tilt)); }

@@ -96,11 +96,14 @@ const tiltNow = () => (S.autoRotate ? getTilt() : 0);
 function redraw() { drawLive(stampCanvas, model(), viewport.clientWidth, viewport.clientHeight, tiltNow()); }
 onTilt(() => { redraw(); rec.invalidate(); });
 // iPhone only allows the motion sensor after a tap
+let motionAsked = false;
 const askMotion = async () => {
-  document.removeEventListener('pointerdown', askMotion, true);
-  if ((await startMotion()) === 'denied') toast('Motion is off, so the stamp will not turn with the phone');
+  if (!S.autoRotate) return;
+  const r = await startMotion();     // called straight from the tap, as iPhone requires
+  if (r === 'working') { document.removeEventListener('click', askMotion, true); return; }
+  if (!motionAsked) { motionAsked = true; toast(r === 'denied' ? 'Motion is off. Settings → Stamp → Turn the stamp with the phone' : 'This browser gives no motion data. Try Safari.'); }
 };
-document.addEventListener('pointerdown', askMotion, true);
+document.addEventListener('click', askMotion, true);
 setInterval(() => { redraw(); if (!$('strip').hidden) refreshStrip(); }, 1000);
 addEventListener('resize', redraw);
 onChange((patch) => {
