@@ -1,5 +1,6 @@
 // How the phone is held, from the motion sensor, so the stamp turns even when the screen is locked to portrait.
-// tilt = how far the screen picture is turned anticlockwise from upright: 0, 90, 180 or 270.
+// tilt = how far the picture must be turned CLOCKWISE to be upright: 0, 90, 180 or 270
+// (phone turned anticlockwise a quarter -> 270).
 let tilt = 0, flip = /iPhone|iPad|iPod/.test(navigator.userAgent) ? -1 : 1, calibrated = false, started = false, phi = 0;
 const listeners = new Set();
 export const getTilt = () => tilt;
@@ -14,7 +15,8 @@ function update() {
   const rel = (((phi - screenAngle()) % 360) + 360) % 360;
   const cand = (Math.round(rel / 90) * 90) % 360;
   let d = Math.abs(rel - cand); d = Math.min(d, 360 - d);
-  if (cand !== tilt && d < 25) { tilt = cand; listeners.forEach((f) => f(tilt)); }
+  const next = (360 - cand) % 360;
+  if (next !== tilt && d < 25) { tilt = next; listeners.forEach((f) => f(tilt)); }
 }
 
 let events = 0;
