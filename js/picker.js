@@ -4,6 +4,7 @@ import { styleOf } from './tiles.js';
 import { openStyleMenu } from './stylemenu.js';
 import { toMGRS, spaced } from './mgrs.js';
 import { locate } from './search.js';
+import { getTile } from './tilecache.js';
 const $ = (id) => document.getElementById(id);
 const TILE = 256, MIN_Z = 2, MAX_Z = 19;
 const view = { lat: 14.5826, lon: 120.97675, z: 15 };
@@ -26,10 +27,8 @@ function tileLayer(st, layer, z, x, y) {
   const key = `${st.key}/${layer}/${z}/${x}/${y}`;
   let t = tiles.get(key);
   if (!t) {
-    t = { img: new Image(), ok: false };
-    t.img.onload = () => { t.ok = true; schedule(); };
-    t.img.onerror = () => tiles.delete(key);
-    t.img.src = st.layers[layer](z, x, y);
+    t = { img: null, ok: false };
+    getTile(st.layers[layer](z, x, y)).then((b) => { if (b) { t.img = b; t.ok = true; schedule(); } else tiles.delete(key); });
     tiles.set(key, t);
     if (tiles.size > 300) tiles.delete(tiles.keys().next().value);
   }

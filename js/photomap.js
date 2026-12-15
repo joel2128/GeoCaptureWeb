@@ -4,6 +4,7 @@ import { openViewer, shareItems } from './gallery.js';
 import { formatDate } from './templates.js';
 import { settings as S, set } from './settings.js';
 import { styleOf } from './tiles.js';
+import { getTile } from './tilecache.js';
 import { openStyleMenu } from './stylemenu.js';
 import { locate } from './search.js';
 
@@ -55,11 +56,8 @@ function tileLayer(sty, layer, z, x, y) {
   const key = `${sty.key}/${layer}/${z}/${x}/${y}`;
   let t = m.tiles.get(key);
   if (!t) {
-    t = { img: new Image(), ok: false };
-    t.img.crossOrigin = 'anonymous';
-    t.img.onload = () => { t.ok = true; schedule(); };
-    t.img.onerror = () => m.tiles.delete(key);
-    t.img.src = sty.layers[layer](z, x, y);
+    t = { img: null, ok: false };
+    getTile(sty.layers[layer](z, x, y)).then((b) => { if (b) { t.img = b; t.ok = true; schedule(); } else m.tiles.delete(key); });
     m.tiles.set(key, t);
     if (m.tiles.size > 400) m.tiles.delete(m.tiles.keys().next().value);
   }

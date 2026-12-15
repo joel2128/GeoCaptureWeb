@@ -1,4 +1,4 @@
-export const VERSION = '0.13.0';
+export const VERSION = '0.13.1';
 // What the app knows right now. The stamp is built from this and the settings.
 export const st = {
   fix: null,       // {lat, lon, acc, alt, time}

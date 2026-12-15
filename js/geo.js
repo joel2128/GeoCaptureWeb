@@ -2,6 +2,7 @@ import { pickPlace } from './place.js';
 // The mini map and the street address. Both ask OpenStreetMap services over the internet, so both are optional.
 
 import { styleOf } from './tiles.js';
+import { getTile } from './tilecache.js';
 
 const TILE = 256;
 const tileCache = new Map();
@@ -10,11 +11,7 @@ function tileImage(style, layer, z, x, y) {
   const key = `${style.key}/${layer}/${z}/${x}/${y}`;
   if (!tileCache.has(key)) {
     tileCache.set(key, new Promise((resolve) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => resolve(img);
-      img.onerror = () => { tileCache.delete(key); resolve(null); };   // allow a retry later
-      img.src = style.layers[layer](z, x, y);
+      getTile(style.layers[layer](z, x, y)).then((b) => { if (!b) tileCache.delete(key); resolve(b); });   // a miss is retried later
     }));
   }
   return tileCache.get(key);
