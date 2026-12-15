@@ -10,31 +10,41 @@ function tileImage(z, x, y) {
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => resolve(img);
-      img.onerror = () => resolve(null);
+      img.onerror = () => { tileCache.delete(key); resolve(null); };   // allow a retry later
       img.src = `https://tile.openstreetmap.org/${key}.png`;
     }));
   }
   return tileCache.get(key);
 }
 
-/** A square picture of the map centred on the position, about 300 m across, or null if offline. */
-export async function mapPicture(lat, lon, size = 440) {
+/**
+ * A picture of the map centred on the position, with a red marker in the middle, or null if offline.
+ * Zoom 17 is about 1 m per pixel, so the 440 px square covers roughly 400 m. `w` x `h` are pixels.
+ */
+export async function mapPicture(lat, lon, w = 440, h = 440) {
   const n = 2 ** ZOOM;
   const fx = ((lon + 180) / 360) * n;
   const fy = ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n;
   const cx = fx * TILE, cy = fy * TILE;
-  const left = cx - size / 2, top = cy - size / 2;
-  const x0 = Math.floor(left / TILE), x1 = Math.floor((left + size) / TILE);
-  const y0 = Math.floor(top / TILE), y1 = Math.floor((top + size) / TILE);
+  const left = cx - w / 2, top = cy - h / 2;
+  const x0 = Math.floor(left / TILE), x1 = Math.floor((left + w) / TILE);
+  const y0 = Math.floor(top / TILE), y1 = Math.floor((top + h) / TILE);
   const jobs = [];
   for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) jobs.push(tileImage(ZOOM, x, y).then((img) => ({ img, x, y })));
   const tiles = await Promise.all(jobs);
   if (!tiles.some((t) => t.img)) return null;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
+  canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#e6e6e6'; ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = '#e6e6e6'; ctx.fillRect(0, 0, w, h);
   for (const t of tiles) if (t.img) ctx.drawImage(t.img, t.x * TILE - left, t.y * TILE - top, TILE, TILE);
+  // marker
+  ctx.fillStyle = '#e53935'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.arc(w / 2, h / 2, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // credit, required by OpenStreetMap
+  ctx.font = '600 16px sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(w - 168, h - 24, 168, 24);
+  ctx.fillStyle = '#333'; ctx.fillText('© OpenStreetMap', w - 6, h - 6);
   return canvas;
 }
 

@@ -1,7 +1,7 @@
 // Keeps the app itself available offline. Photos, maps and addresses are never cached here.
-const CACHE = 'geocapture-v1';
+const CACHE = 'geocapture-v2';
 const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'js/app.js', 'js/mgrs.js', 'js/exif.js',
-  'js/stamp.js', 'js/geo.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
+  'js/stamp.js', 'js/geo.js', 'js/colors.js', 'js/templates.js', 'js/settings.js', 'js/model.js', 'js/state.js', 'js/thumbs.js', 'js/panel.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

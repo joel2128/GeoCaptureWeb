@@ -19,7 +19,9 @@
   <header class="top">
     <span class="spacer"></span>
     <div class="chip"><i id="gpsDot"></i><span id="gpsText">Finding GPS…</span></div>
-    <button id="settingsBtn" class="icon" aria-label="Settings">⚙︎</button>
+    <button id="settingsBtn" class="icon" aria-label="Stamp settings">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+    </button>
   </header>
 
   <main id="viewport" class="viewport">
@@ -30,10 +32,18 @@
 
   <footer class="controls">
     <div id="zoomRow" class="zoomRow"></div>
+    <div id="strip" class="strip" hidden>
+      <div id="stripList" class="stripList"></div>
+      <button id="stripDone" class="primary">Done</button>
+    </div>
     <div class="shutterRow">
-      <span class="side"></span>
+      <button id="tplBtn" class="icon side" aria-label="Quick templates">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><rect x="6" y="13" width="7" height="4" rx="1"/><path d="M15 15h3"/></svg>
+      </button>
       <button id="shutter" class="shutter" aria-label="Take photo"><i></i></button>
-      <button id="flip" class="icon side" aria-label="Flip camera">⟲</button>
+      <button id="flip" class="icon side" aria-label="Flip camera">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 0 0-14-5.3L4 9M4 4v5h5M4 12a8 8 0 0 0 14 5.3L20 15M20 20v-5h-5"/></svg>
+      </button>
     </div>
   </footer>
 
@@ -52,18 +62,12 @@
     <p class="hint">Tap Save, then choose “Save Image”.</p>
   </section>
 
-  <section id="settings" class="sheet small" hidden>
-    <h3>Settings</h3>
-    <label>Coordinates
-      <select id="coordStyle"><option value="mgrs">MGRS</option><option value="latlong">Lat / Long</option></select>
-    </label>
-    <label class="check"><input id="lookup" type="checkbox"> Look up the street address
-      <small>Sends your position to OpenStreetMap to get the address.</small></label>
-    <label class="check"><input id="showMap" type="checkbox"> Show the mini map
-      <small>Loads map pictures from OpenStreetMap for your area.</small></label>
-    <label class="check"><input id="showBadge" type="checkbox"> Show the GeoCapture badge</label>
-    <div class="row"><button id="settingsClose" class="primary">Done</button></div>
-    <p class="hint" id="version"></p>
+  <section id="panel" class="panel" hidden>
+    <div class="panelTop">
+      <div class="panelBar"><h3>Stamp</h3><button id="panelDone" class="primary">Done</button></div>
+      <div class="previewBox"><canvas id="panelPreview"></canvas></div>
+    </div>
+    <div id="panelBody" class="panelBody"></div>
   </section>
 
   <div id="toast" class="toast" hidden></div>
