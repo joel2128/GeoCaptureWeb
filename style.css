@@ -196,3 +196,6 @@ button.danger { color: #ff6b6b; }
 .pmSearch { flex: none; margin-bottom: 2px; }
 .pmZoom button#pmStyle, .pmZoom button#pkStyle { font-size: 18px; }
 #pkSub { margin-top: -6px; }
+.styleMenu { position: absolute; right: 56px; top: 10px; z-index: 5; background: rgba(20,22,21,.97); border-radius: 14px; padding: 6px; display: flex; flex-direction: column; gap: 2px; max-height: 80%; overflow-y: auto; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+.styleMenu button { background: none; text-align: left; padding: 10px 14px; border-radius: 10px; font-size: 14px; white-space: nowrap; }
+.styleMenu button.on { background: var(--green); color: #000; font-weight: 700; }

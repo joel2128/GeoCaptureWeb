@@ -3,7 +3,8 @@ import * as Store from './store.js';
 import { openViewer, shareItems } from './gallery.js';
 import { formatDate } from './templates.js';
 import { settings as S, set } from './settings.js';
-import { styleOf, nextStyleKey } from './tiles.js';
+import { styleOf } from './tiles.js';
+import { openStyleMenu } from './stylemenu.js';
 import { locate } from './search.js';
 
 const $ = (id) => document.getElementById(id);
@@ -44,17 +45,21 @@ function panBy(dx, dy) {
 
 // ---- tiles --------------------------------------------------------------------------------
 function tile(z, x, y) {
+  const sty = styleOf();
+  return sty.layers.map((_, i) => tileLayer(sty, i, z, x, y)).filter(Boolean);
+}
+function tileLayer(sty, layer, z, x, y) {
   const n = 2 ** z;
   if (y < 0 || y >= n) return null;
   x = ((x % n) + n) % n;
-  const sty = styleOf(), key = `${sty.key}/${z}/${x}/${y}`;
+  const key = `${sty.key}/${layer}/${z}/${x}/${y}`;
   let t = m.tiles.get(key);
   if (!t) {
     t = { img: new Image(), ok: false };
     t.img.crossOrigin = 'anonymous';
     t.img.onload = () => { t.ok = true; schedule(); };
     t.img.onerror = () => m.tiles.delete(key);
-    t.img.src = sty.url(z, x, y);
+    t.img.src = sty.layers[layer](z, x, y);
     m.tiles.set(key, t);
     if (m.tiles.size > 400) m.tiles.delete(m.tiles.keys().next().value);
   }
@@ -73,9 +78,8 @@ function draw() {
   const x0 = Math.floor((cx - W / 2) / size), x1 = Math.floor((cx + W / 2) / size);
   const y0 = Math.floor((cy - H / 2) / size), y1 = Math.floor((cy + H / 2) / size);
   for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
-    const img = tile(tz, x, y);
     const dx = W / 2 + x * size - cx, dy = H / 2 + y * size - cy;
-    if (img) ctx.drawImage(img, dx, dy, size + 0.5, size + 0.5);
+    for (const img of tile(tz, x, y)) ctx.drawImage(img, dx, dy, size + 0.5, size + 0.5);
   }
   drawPins();
   ctx.font = '600 11px -apple-system, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
@@ -257,7 +261,7 @@ export function initPhotoMap({ toast }) {
     view.lat = r.lat; view.lon = r.lon; view.z = Math.max(view.z, r.zoom || 14); $('pmInfo').textContent = r.label; schedule();
   };
   $('pmGo').onclick = go; $('pmQuery').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
-  $('pmStyle').onclick = () => { set({ mapStyle: nextStyleKey() }); view.z = Math.min(view.z, styleOf().max); applyFilter(); schedule(); $('pmInfo').textContent = 'Map: ' + styleOf().label; };
+  $('pmStyle').onclick = (e) => { e.stopPropagation(); openStyleMenu($('pmStyle'), (s) => { applyFilter(); schedule(); $('pmInfo').textContent = 'Map: ' + s.label; }); };
   $('pmIn').onclick = () => zoomAt(view.z + 1, W / 2, H / 2);
   $('pmOut').onclick = () => zoomAt(view.z - 1, W / 2, H / 2);
   document.querySelectorAll('#pmChips button').forEach((b) => { b.onclick = () => { setRange(+b.dataset.d); applyFilter(); fit(); }; });

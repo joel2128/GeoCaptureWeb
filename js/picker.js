@@ -1,6 +1,7 @@
 // A map to choose the manual location on: move the map so the pin is over the place, then tap "Use this place".
 import { settings as S, set } from './settings.js';
-import { styleOf, nextStyleKey } from './tiles.js';
+import { styleOf } from './tiles.js';
+import { openStyleMenu } from './stylemenu.js';
 import { toMGRS, spaced } from './mgrs.js';
 import { locate } from './search.js';
 const $ = (id) => document.getElementById(id);
@@ -15,16 +16,20 @@ const fromWorld = (x, y, z) => [(Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / wo
 const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
 
 function tile(z, x, y) {
+  const st = styleOf();
+  return st.layers.map((_, i) => tileLayer(st, i, z, x, y)).filter(Boolean);
+}
+function tileLayer(st, layer, z, x, y) {
   const n = 2 ** z;
   if (y < 0 || y >= n) return null;
   x = ((x % n) + n) % n;
-  const st = styleOf(), key = `${st.key}/${z}/${x}/${y}`;
+  const key = `${st.key}/${layer}/${z}/${x}/${y}`;
   let t = tiles.get(key);
   if (!t) {
     t = { img: new Image(), ok: false };
     t.img.onload = () => { t.ok = true; schedule(); };
     t.img.onerror = () => tiles.delete(key);
-    t.img.src = st.url(z, x, y);
+    t.img.src = st.layers[layer](z, x, y);
     tiles.set(key, t);
     if (tiles.size > 300) tiles.delete(tiles.keys().next().value);
   }
@@ -39,8 +44,7 @@ function draw() {
   const [cx, cy] = toWorld(view.lat, view.lon, view.z);
   for (let x = Math.floor((cx - W / 2) / size); x <= Math.floor((cx + W / 2) / size); x++)
     for (let y = Math.floor((cy - H / 2) / size); y <= Math.floor((cy + H / 2) / size); y++) {
-      const img = tile(tz, x, y);
-      if (img) ctx.drawImage(img, W / 2 + x * size - cx, H / 2 + y * size - cy, size + 0.5, size + 0.5);
+      for (const img of tile(tz, x, y)) ctx.drawImage(img, W / 2 + x * size - cx, H / 2 + y * size - cy, size + 0.5, size + 0.5);
     }
   // the pin: its tip is the chosen place (the middle of the map)
   const px = W / 2, py = H / 2;
@@ -114,7 +118,7 @@ export function initPicker({ getFix }) {
   $('pkIn').onclick = () => zoomTo(Math.round(view.z) + 1);
   $('pkOut').onclick = () => zoomTo(Math.round(view.z) - 1);
   $('pkSearch').onclick = search;
-  $('pkStyle').onclick = () => { set({ mapStyle: nextStyleKey() }); $('pkInfo').textContent = 'Map: ' + styleOf().label; view.z = Math.min(view.z, styleOf().max); schedule(); };
+  $('pkStyle').onclick = (e) => { e.stopPropagation(); openStyleMenu($('pkStyle'), (s) => { $('pkInfo').textContent = 'Map: ' + s.label; view.z = Math.min(view.z, MAX_Z); schedule(); }); };
   $('pkQuery').addEventListener('keydown', (e) => { if (e.key === 'Enter') search(); });
   $('pkHere').onclick = () => { const f = getFix(); if (f) { view.lat = f.lat; view.lon = f.lon; view.z = 17; schedule(); } else $('pkInfo').textContent = 'No GPS position yet'; };
   $('pkUse').onclick = () => { const cb = done; close(); cb && cb(view.lat, view.lon); };

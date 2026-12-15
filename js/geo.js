@@ -6,15 +6,15 @@ import { styleOf } from './tiles.js';
 const TILE = 256;
 const tileCache = new Map();
 
-function tileImage(style, z, x, y) {
-  const key = `${style.key}/${z}/${x}/${y}`;
+function tileImage(style, layer, z, x, y) {
+  const key = `${style.key}/${layer}/${z}/${x}/${y}`;
   if (!tileCache.has(key)) {
     tileCache.set(key, new Promise((resolve) => {
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => resolve(img);
       img.onerror = () => { tileCache.delete(key); resolve(null); };   // allow a retry later
-      img.src = style.url(z, x, y);
+      img.src = style.layers[layer](z, x, y);
     }));
   }
   return tileCache.get(key);
@@ -33,14 +33,14 @@ export async function mapPicture(lat, lon, w = 440, h = 440) {
   const x0 = Math.floor(left / TILE), x1 = Math.floor((left + w) / TILE);
   const y0 = Math.floor(top / TILE), y1 = Math.floor((top + h) / TILE);
   const jobs = [];
-  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) jobs.push(tileImage(style, ZOOM, x, y).then((img) => ({ img, x, y })));
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) jobs.push(Promise.all(style.layers.map((_, i) => tileImage(style, i, ZOOM, x, y))).then((imgs) => ({ imgs, x, y })));
   const tiles = await Promise.all(jobs);
-  if (!tiles.some((t) => t.img)) return null;
+  if (!tiles.some((t) => t.imgs[0])) return null;      // the base layer must have loaded
   const canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#e6e6e6'; ctx.fillRect(0, 0, w, h);
-  for (const t of tiles) if (t.img) ctx.drawImage(t.img, t.x * TILE - left, t.y * TILE - top, TILE, TILE);
+  for (const t of tiles) for (const img of t.imgs) if (img) ctx.drawImage(img, t.x * TILE - left, t.y * TILE - top, TILE, TILE);
   // marker
   ctx.fillStyle = '#e53935'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
   ctx.beginPath(); ctx.arc(w / 2, h / 2, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();

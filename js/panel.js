@@ -232,7 +232,7 @@ function build() {
         syncs.push(() => { sel.value = S.mapStyle; });
         return sel;
       })(),
-      h('p', { class: 'sub' }, 'Used for the mini map on the stamp, the place picker and the photo map. In both maps the ◧ button switches style too. Satellite and terrain may look better outdoors; the stamp always shows the map credit.')),
+      h('p', { class: 'sub' }, 'Used for the mini map on the stamp, the place picker and the photo map. The ◧ button on the maps opens this list too. Satellite and terrain may look better outdoors; the stamp always shows the map credit.')),
 
     card('Mini map',
       toggle('Show the mini map', 'showMap', 'Map pictures come from the map style above, for your area'),

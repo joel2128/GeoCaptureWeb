@@ -32,7 +32,7 @@ kept inside the app (stored on the phone; Safari may clear them after a while if
 Mini map, map pictures and the address come from OpenStreetMap and send the position there; each can be switched off.
 
 
-Map styles (OpenStreetMap, OpenTopoMap, CyclOSM, Esri) come from the ATAK map list; Google and Bing tiles are not used because their terms do not allow it.
+Map styles (OpenStreetMap, OpenTopoMap, CyclOSM, Esri) come from the ATAK map list; Google Satellite, Hybrid, Roadmap and Terrain are included at the owner's request (they load from Google's tile server, which can stop working or be blocked at any time). Bing is not used.
 Manual location accepts an MGRS grid, and both maps can be searched by place, MGRS or "lat, lon".
 
 Developed by Joel Marinay. © 2026 Joel Marinay. All rights reserved.
