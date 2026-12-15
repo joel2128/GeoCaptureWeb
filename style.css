@@ -184,6 +184,11 @@ button.danger { color: #ff6b6b; }
 .tabBar button { flex: 1 0 auto; padding: 9px 12px; font-size: 14px; font-weight: 600; }
 .tabBar button.on { background: var(--green); color: #000; }
 .card[hidden] { display: none; }
+.dial { position: absolute; top: 10px; right: 10px; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
+.dial[hidden] { display: none; }
+.dial svg { display: block; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
+.dial #dialRose { transform-origin: 32px 32px; transform-box: view-box; }
+.dial span { font-size: 12px; font-weight: 800; text-shadow: 0 1px 3px #000; font-variant-numeric: tabular-nums; }
 .about { display: flex; flex-direction: column; gap: 6px; text-align: center; align-items: center; }
 .about > b:first-child { font-size: 22px; color: var(--green); }
 .about hr { width: 60%; border: 0; border-top: 1px solid #2a2e2d; margin: 8px 0; }

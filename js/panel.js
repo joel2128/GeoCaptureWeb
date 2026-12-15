@@ -226,6 +226,7 @@ function build() {
       toggle('Date & time', 'showTime'),
       toggle('Altitude and accuracy', 'showReadings'),
       toggle('Compass direction', 'showCompass', 'Which way the camera faces, e.g. 123° SE. Degrees from magnetic north. Needs the motion permission.'),
+      toggle('Compass dial on the camera screen', 'showDial', 'A small dial that turns as you turn. Not saved in the picture.'),
       toggle('Saved site name', 'showSite'),
       label('Note'), textField('note', 'A line of your own text', 80)),
 

@@ -6,7 +6,7 @@ import { getHeading } from './orient.js';
 import { st as live } from './state.js';
 
 /** Where the camera in use points. The front camera looks the other way. */
-function compassHeading() {
+export function compassHeading() {
   const h = getHeading();
   return h == null ? null : live.facing === 'user' ? (h + 180) % 360 : h;
 }

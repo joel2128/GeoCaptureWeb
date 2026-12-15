@@ -37,6 +37,21 @@
     <canvas id="stamp"></canvas>
     <div id="recTimer" class="recTimer" hidden><i></i><span id="recTime">00:00</span></div>
     <div id="zoomHint" class="zoomHint"></div>
+    <div id="dial" class="dial" hidden>
+      <svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">
+        <circle cx="32" cy="32" r="30" fill="rgba(0,0,0,.45)" stroke="rgba(255,255,255,.55)" stroke-width="1.5"/>
+        <g id="dialRose">
+          <g stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity=".8">
+            <path d="M32 4v5M60 32h-5M32 60v-5M4 32h5"/>
+          </g>
+          <path d="M32 11l6 21H26z" fill="#ff3b30"/>
+          <path d="M32 53l6-21H26z" fill="#fff"/>
+          <circle cx="32" cy="32" r="2.5" fill="#222"/>
+        </g>
+        <path d="M32 0l4 6h-8z" fill="#22D39F"/>
+      </svg>
+      <span id="dialText"></span>
+    </div>
   </main>
 
   <footer class="controls">

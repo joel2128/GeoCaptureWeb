@@ -15,6 +15,7 @@ import * as Store from './store.js';
 import { makeThumb } from './store.js';
 import { initGallery } from './gallery.js';
 import { getTilt, onTilt, startMotion } from './orient.js';
+import { compassHeading, compassText } from './model.js';
 import { initPicker } from './picker.js';
 import { initPhotoMap, openPhotoMap } from './photomap.js';
 import { current, manualFix, effectiveFix } from './source.js';
@@ -395,3 +396,25 @@ updateChip(); updateSite();
 redraw();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !cam.stream) startCamera(); });
 window.__geocapture = { version: VERSION, current, rec };
+
+// ---------- compass dial ----------
+// North on the dial follows the real north. The angle is kept running (not wrapped) so it never spins the long way round.
+{
+  const dial = $('dial'), rose = $('dialRose'), text = $('dialText');
+  let shown = null, last = null;
+  const tick = () => {
+    const h = S.showCompass && S.showDial ? compassHeading() : null;
+    if (h == null) { dial.hidden = true; shown = null; }
+    else {
+      dial.hidden = false;
+      if (shown == null) shown = -h;
+      let target = -h, d = (target - shown) % 360;
+      if (d > 180) d -= 360; if (d < -180) d += 360;
+      shown += d * 0.35;
+      rose.style.transform = `rotate(${shown}deg)`;
+      const t = compassText(h); if (t !== last) { text.textContent = t; last = t; }
+    }
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
