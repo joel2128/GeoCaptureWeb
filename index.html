@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GeoCapture">
+<meta name="theme-color" content="#000000">
+<title>GeoCapture</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <span class="spacer"></span>
+    <div class="chip"><i id="gpsDot"></i><span id="gpsText">Finding GPS…</span></div>
+    <button id="settingsBtn" class="icon" aria-label="Settings">⚙︎</button>
+  </header>
+
+  <main id="viewport" class="viewport">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="stamp"></canvas>
+    <div id="zoomHint" class="zoomHint"></div>
+  </main>
+
+  <footer class="controls">
+    <div id="zoomRow" class="zoomRow"></div>
+    <div class="shutterRow">
+      <span class="side"></span>
+      <button id="shutter" class="shutter" aria-label="Take photo"><i></i></button>
+      <button id="flip" class="icon side" aria-label="Flip camera">⟲</button>
+    </div>
+  </footer>
+
+  <section id="gate" class="gate" hidden>
+    <h2 id="gateTitle">Camera is off</h2>
+    <p id="gateText"></p>
+    <button id="gateBtn" class="primary">Allow camera</button>
+  </section>
+
+  <section id="review" class="sheet" hidden>
+    <img id="reviewImg" alt="Your photo">
+    <div class="row">
+      <button id="reviewClose">Close</button>
+      <button id="reviewSave" class="primary">Save to Photos</button>
+    </div>
+    <p class="hint">Tap Save, then choose “Save Image”.</p>
+  </section>
+
+  <section id="settings" class="sheet small" hidden>
+    <h3>Settings</h3>
+    <label>Coordinates
+      <select id="coordStyle"><option value="mgrs">MGRS</option><option value="latlong">Lat / Long</option></select>
+    </label>
+    <label class="check"><input id="lookup" type="checkbox"> Look up the street address
+      <small>Sends your position to OpenStreetMap to get the address.</small></label>
+    <label class="check"><input id="showMap" type="checkbox"> Show the mini map
+      <small>Loads map pictures from OpenStreetMap for your area.</small></label>
+    <label class="check"><input id="showBadge" type="checkbox"> Show the GeoCapture badge</label>
+    <div class="row"><button id="settingsClose" class="primary">Done</button></div>
+    <p class="hint" id="version"></p>
+  </section>
+
+  <div id="toast" class="toast" hidden></div>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+// The mini map and the street address. Both ask OpenStreetMap services over the internet, so both are optional.
+
+const ZOOM = 17, TILE = 256;
+const tileCache = new Map();
+
+function tileImage(z, x, y) {
+  const key = `${z}/${x}/${y}`;
+  if (!tileCache.has(key)) {
+    tileCache.set(key, new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = `https://tile.openstreetmap.org/${key}.png`;
+    }));
+  }
+  return tileCache.get(key);
+}
+
+/** A square picture of the map centred on the position, about 300 m across, or null if offline. */
+export async function mapPicture(lat, lon, size = 440) {
+  const n = 2 ** ZOOM;
+  const fx = ((lon + 180) / 360) * n;
+  const fy = ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n;
+  const cx = fx * TILE, cy = fy * TILE;
+  const left = cx - size / 2, top = cy - size / 2;
+  const x0 = Math.floor(left / TILE), x1 = Math.floor((left + size) / TILE);
+  const y0 = Math.floor(top / TILE), y1 = Math.floor((top + size) / TILE);
+  const jobs = [];
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) jobs.push(tileImage(ZOOM, x, y).then((img) => ({ img, x, y })));
+  const tiles = await Promise.all(jobs);
+  if (!tiles.some((t) => t.img)) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#e6e6e6'; ctx.fillRect(0, 0, size, size);
+  for (const t of tiles) if (t.img) ctx.drawImage(t.img, t.x * TILE - left, t.y * TILE - top, TILE, TILE);
+  return canvas;
+}
+
+/** "5000, Ukiah, Mendocino County" then "California, United States 95482", or null. */
+export async function lookupAddress(lat, lon) {
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=en&lat=${lat}&lon=${lon}`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const a = (await res.json()).address;
+    if (!a) return null;
+    const street = [a.house_number, a.road].filter(Boolean).join(' ');
+    const place = a.suburb || a.neighbourhood || a.quarter || a.village;
+    const city = a.city || a.town || a.municipality || a.county;
+    const first = [street, place, city].filter(Boolean).join(', ');
+    let second = [a.state || a.region, a.country].filter(Boolean).join(', ');
+    if (a.postcode) second += ' ' + a.postcode;
+    return [first, second].filter(Boolean).join('\n') || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Distance in metres between two positions. */
+export function metres(a, b) {
+  const r = (d) => (d * Math.PI) / 180, R = 6371000;
+  const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lon - a.lon) / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
