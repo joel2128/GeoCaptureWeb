@@ -2,6 +2,9 @@
 import * as Store from './store.js';
 import { openViewer, shareItems } from './gallery.js';
 import { formatDate } from './templates.js';
+import { settings as S, set } from './settings.js';
+import { styleOf, nextStyleKey } from './tiles.js';
+import { locate } from './search.js';
 
 const $ = (id) => document.getElementById(id);
 const TILE = 256, MIN_Z = 2, MAX_Z = 19, CELL = 64;
@@ -44,14 +47,14 @@ function tile(z, x, y) {
   const n = 2 ** z;
   if (y < 0 || y >= n) return null;
   x = ((x % n) + n) % n;
-  const key = `${z}/${x}/${y}`;
+  const sty = styleOf(), key = `${sty.key}/${z}/${x}/${y}`;
   let t = m.tiles.get(key);
   if (!t) {
     t = { img: new Image(), ok: false };
     t.img.crossOrigin = 'anonymous';
     t.img.onload = () => { t.ok = true; schedule(); };
     t.img.onerror = () => m.tiles.delete(key);
-    t.img.src = `https://tile.openstreetmap.org/${key}.png`;
+    t.img.src = sty.url(z, x, y);
     m.tiles.set(key, t);
     if (m.tiles.size > 400) m.tiles.delete(m.tiles.keys().next().value);
   }
@@ -65,7 +68,7 @@ function draw() {
   if (!m.open || !W) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#1b1f1e'; ctx.fillRect(0, 0, W, H);
-  const tz = Math.min(Math.floor(view.z), 18), scale = 2 ** (view.z - tz), size = TILE * scale;
+  const tz = Math.min(Math.floor(view.z), styleOf().max), scale = 2 ** (view.z - tz), size = TILE * scale;
   const [cx, cy] = toWorld(view.lat, view.lon, view.z);
   const x0 = Math.floor((cx - W / 2) / size), x1 = Math.floor((cx + W / 2) / size);
   const y0 = Math.floor((cy - H / 2) / size), y1 = Math.floor((cy + H / 2) / size);
@@ -76,8 +79,9 @@ function draw() {
   }
   drawPins();
   ctx.font = '600 11px -apple-system, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(W - 128, H - 18, 128, 18);
-  ctx.fillStyle = '#333'; ctx.fillText('© OpenStreetMap contributors', W - 4, H - 5);
+  const attr = styleOf().attr, aw = Math.ceil(ctx.measureText(attr).width) + 8;
+  ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(W - aw, H - 18, aw, 18);
+  ctx.fillStyle = '#333'; ctx.fillText(attr, W - 4, H - 5);
 }
 
 /** Groups nearby photos into one pin per screen cell. */
@@ -245,6 +249,15 @@ export function initPhotoMap({ toast }) {
   addEventListener('resize', () => { if (m.open) resize(); });
   $('mapBtn').onclick = () => openPhotoMap();
   $('pmClose').onclick = () => { m.open = false; $('photoMap').hidden = true; showStrip(null); };
+  const go = async () => {
+    const q = $('pmQuery').value.trim(); if (!q) return;
+    $('pmInfo').textContent = 'Searching…';
+    const r = await locate(q);
+    if (!r.ok) { $('pmInfo').textContent = r.error; return; }
+    view.lat = r.lat; view.lon = r.lon; view.z = Math.max(view.z, r.zoom || 14); $('pmInfo').textContent = r.label; schedule();
+  };
+  $('pmGo').onclick = go; $('pmQuery').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  $('pmStyle').onclick = () => { set({ mapStyle: nextStyleKey() }); view.z = Math.min(view.z, styleOf().max); applyFilter(); schedule(); $('pmInfo').textContent = 'Map: ' + styleOf().label; };
   $('pmIn').onclick = () => zoomAt(view.z + 1, W / 2, H / 2);
   $('pmOut').onclick = () => zoomAt(view.z - 1, W / 2, H / 2);
   document.querySelectorAll('#pmChips button').forEach((b) => { b.onclick = () => { setRange(+b.dataset.d); applyFilter(); fit(); }; });

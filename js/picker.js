@@ -1,4 +1,8 @@
 // A map to choose the manual location on: move the map so the pin is over the place, then tap "Use this place".
+import { settings as S, set } from './settings.js';
+import { styleOf, nextStyleKey } from './tiles.js';
+import { toMGRS, spaced } from './mgrs.js';
+import { locate } from './search.js';
 const $ = (id) => document.getElementById(id);
 const TILE = 256, MIN_Z = 2, MAX_Z = 19;
 const view = { lat: 14.5826, lon: 120.97675, z: 15 };
@@ -14,13 +18,13 @@ function tile(z, x, y) {
   const n = 2 ** z;
   if (y < 0 || y >= n) return null;
   x = ((x % n) + n) % n;
-  const key = `${z}/${x}/${y}`;
+  const st = styleOf(), key = `${st.key}/${z}/${x}/${y}`;
   let t = tiles.get(key);
   if (!t) {
     t = { img: new Image(), ok: false };
     t.img.onload = () => { t.ok = true; schedule(); };
     t.img.onerror = () => tiles.delete(key);
-    t.img.src = `https://tile.openstreetmap.org/${key}.png`;
+    t.img.src = st.url(z, x, y);
     tiles.set(key, t);
     if (tiles.size > 300) tiles.delete(tiles.keys().next().value);
   }
@@ -31,7 +35,7 @@ function draw() {
   if (!open || !W) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#1b1f1e'; ctx.fillRect(0, 0, W, H);
-  const tz = Math.min(Math.floor(view.z), 18), size = TILE * 2 ** (view.z - tz);
+  const tz = Math.min(Math.floor(view.z), styleOf().max), size = TILE * 2 ** (view.z - tz);
   const [cx, cy] = toWorld(view.lat, view.lon, view.z);
   for (let x = Math.floor((cx - W / 2) / size); x <= Math.floor((cx + W / 2) / size); x++)
     for (let y = Math.floor((cy - H / 2) / size); y <= Math.floor((cy + H / 2) / size); y++) {
@@ -46,9 +50,12 @@ function draw() {
   ctx.restore();
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px, py - 30, 5, 0, Math.PI * 2); ctx.fill();
   ctx.font = '600 11px -apple-system, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(W - 128, H - 18, 128, 18);
-  ctx.fillStyle = '#333'; ctx.fillText('© OpenStreetMap contributors', W - 4, H - 5);
-  $('pkText').textContent = `${view.lat.toFixed(6)}, ${view.lon.toFixed(6)}`;
+  const attr = styleOf().attr, aw = Math.ceil(ctx.measureText(attr).width) + 8;
+  ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(W - aw, H - 18, aw, 18);
+  ctx.fillStyle = '#333'; ctx.fillText(attr, W - 4, H - 5);
+  const mg = spaced(toMGRS(view.lat, view.lon)), ll = `${view.lat.toFixed(6)}, ${view.lon.toFixed(6)}`;
+  $('pkText').textContent = S.coordStyle === 'latlong' ? ll : mg;
+  $('pkSub').textContent = S.coordStyle === 'latlong' ? mg : ll;
 }
 
 function resize() {
@@ -84,12 +91,9 @@ function bind() {
 async function search() {
   const q = $('pkQuery').value.trim(); if (!q) return;
   $('pkInfo').textContent = 'Searching…';
-  try {
-    const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=' + encodeURIComponent(q));
-    const j = await r.json();
-    if (!j.length) { $('pkInfo').textContent = 'Nothing found'; return; }
-    view.lat = +j[0].lat; view.lon = +j[0].lon; view.z = Math.max(view.z, 15); $('pkInfo').textContent = j[0].display_name; schedule();
-  } catch { $('pkInfo').textContent = 'Search needs the internet'; }
+  const r = await locate(q);
+  if (!r.ok) { $('pkInfo').textContent = r.error; return; }
+  view.lat = r.lat; view.lon = r.lon; view.z = Math.max(view.z, r.zoom || 15); $('pkInfo').textContent = r.label; schedule();
 }
 
 /** start: {lat, lon} or null. onPick(lat, lon, address|null) is called when the user confirms. */
@@ -110,6 +114,7 @@ export function initPicker({ getFix }) {
   $('pkIn').onclick = () => zoomTo(Math.round(view.z) + 1);
   $('pkOut').onclick = () => zoomTo(Math.round(view.z) - 1);
   $('pkSearch').onclick = search;
+  $('pkStyle').onclick = () => { set({ mapStyle: nextStyleKey() }); $('pkInfo').textContent = 'Map: ' + styleOf().label; view.z = Math.min(view.z, styleOf().max); schedule(); };
   $('pkQuery').addEventListener('keydown', (e) => { if (e.key === 'Enter') search(); });
   $('pkHere').onclick = () => { const f = getFix(); if (f) { view.lat = f.lat; view.lon = f.lon; view.z = 17; schedule(); } else $('pkInfo').textContent = 'No GPS position yet'; };
   $('pkUse').onclick = () => { const cb = done; close(); cb && cb(view.lat, view.lon); };

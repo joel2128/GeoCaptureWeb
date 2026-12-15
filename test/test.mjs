@@ -1,4 +1,4 @@
-import { toMGRS, spaced, coordinateText, timestampText } from '../js/mgrs.js';
+import { toMGRS, fromMGRS, parseCoordinates, spaced, coordinateText, timestampText } from '../js/mgrs.js';
 import { addExif, readExif } from '../js/exif.js';
 import { splitClock, formatDate } from '../js/templates.js';
 import { mix, split, brightness } from '../js/colors.js';
@@ -11,6 +11,19 @@ assert.equal(spaced(toMGRS(14.58260, 120.97675)), '51P TS 82029 13129');   // Ri
 assert.equal(spaced(toMGRS(51.5007, -0.1246)), '30U XC 99567 09427');       // Big Ben
 assert.equal(spaced(toMGRS(-33.8568, 151.2153)), '56H LH 34900 52288');     // Sydney Opera House
 assert.equal(spaced(toMGRS(0, 0)), '31N AA 66021 00000');
+// MGRS back to coordinates, and a round trip over many places (both hemispheres)
+{ const p = fromMGRS('51P TS 82029 13129'); assert.ok(Math.abs(p.lat - 14.5826) < 1e-4 && Math.abs(p.lon - 120.97675) < 1e-4); }
+assert.equal(fromMGRS('99Z'), null); assert.equal(fromMGRS('hello'), null);
+assert.equal(parseCoordinates('14.5826, 120.97675').kind, 'latlon');
+assert.equal(parseCoordinates('31U DQ 48252 11954').kind, 'mgrs');
+assert.equal(parseCoordinates('14.5 S 120.9 W').lat, -14.5);
+for (let i = 0; i < 3000; i++) {
+  const lat = -79.9 + ((i * 7919) % 16380) / 100, lon = -179.9 + ((i * 104729) % 35980) / 100;
+  const m = toMGRS(lat, lon), p = fromMGRS(m);
+  // the square's middle is within a metre of the point (right on a zone or band edge it can land in the next square)
+  const metres = p && Math.hypot((p.lat - lat) * 111320, (p.lon - lon) * 111320 * Math.cos((lat * Math.PI) / 180));
+  assert.ok(p && metres < 1, 'round trip ' + m);
+}
 // address: a barangay wins in the Philippines (real OpenStreetMap answers)
 const ph = (o) => ({ country_code: 'ph', ...o });
 assert.equal(pickPlace(ph({ suburb: 'Quiapo', neighbourhood: 'Barangay 383', quarter: 'Barangay 307' })), 'Barangay 383');

@@ -1,18 +1,20 @@
 import { pickPlace } from './place.js';
 // The mini map and the street address. Both ask OpenStreetMap services over the internet, so both are optional.
 
-const ZOOM = 17, TILE = 256;
+import { styleOf } from './tiles.js';
+
+const TILE = 256;
 const tileCache = new Map();
 
-function tileImage(z, x, y) {
-  const key = `${z}/${x}/${y}`;
+function tileImage(style, z, x, y) {
+  const key = `${style.key}/${z}/${x}/${y}`;
   if (!tileCache.has(key)) {
     tileCache.set(key, new Promise((resolve) => {
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => resolve(img);
       img.onerror = () => { tileCache.delete(key); resolve(null); };   // allow a retry later
-      img.src = `https://tile.openstreetmap.org/${key}.png`;
+      img.src = style.url(z, x, y);
     }));
   }
   return tileCache.get(key);
@@ -23,7 +25,7 @@ function tileImage(z, x, y) {
  * Zoom 17 is about 1 m per pixel, so the 440 px square covers roughly 400 m. `w` x `h` are pixels.
  */
 export async function mapPicture(lat, lon, w = 440, h = 440) {
-  const n = 2 ** ZOOM;
+  const style = styleOf(), ZOOM = Math.min(17, style.max), n = 2 ** ZOOM;
   const fx = ((lon + 180) / 360) * n;
   const fy = ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n;
   const cx = fx * TILE, cy = fy * TILE;
@@ -31,7 +33,7 @@ export async function mapPicture(lat, lon, w = 440, h = 440) {
   const x0 = Math.floor(left / TILE), x1 = Math.floor((left + w) / TILE);
   const y0 = Math.floor(top / TILE), y1 = Math.floor((top + h) / TILE);
   const jobs = [];
-  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) jobs.push(tileImage(ZOOM, x, y).then((img) => ({ img, x, y })));
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) jobs.push(tileImage(style, ZOOM, x, y).then((img) => ({ img, x, y })));
   const tiles = await Promise.all(jobs);
   if (!tiles.some((t) => t.img)) return null;
   const canvas = document.createElement('canvas');
@@ -42,10 +44,12 @@ export async function mapPicture(lat, lon, w = 440, h = 440) {
   // marker
   ctx.fillStyle = '#e53935'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
   ctx.beginPath(); ctx.arc(w / 2, h / 2, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  // credit, required by OpenStreetMap
+  // credit, required by the map providers
+  const credit = style.key === 'osm' ? '© OpenStreetMap' : style.attr.split(',')[0];
   ctx.font = '600 16px sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(w - 168, h - 24, 168, 24);
-  ctx.fillStyle = '#333'; ctx.fillText('© OpenStreetMap', w - 6, h - 6);
+  const cw = Math.ceil(ctx.measureText(credit).width) + 12;
+  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(w - cw, h - 24, cw, 24);
+  ctx.fillStyle = '#333'; ctx.fillText(credit, w - 6, h - 6);
   return canvas;
 }
 

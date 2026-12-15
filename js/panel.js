@@ -11,6 +11,8 @@ import * as Sites from './sites.js';
 import * as Store from './store.js';
 import { openPicker } from './picker.js';
 import { startMotion } from './orient.js';
+import { MAP_STYLES } from './tiles.js';
+import { toMGRS, spaced, fromMGRS } from './mgrs.js';
 
 const $ = (id) => document.getElementById(id);
 const syncs = [];
@@ -53,6 +55,27 @@ function textField(key, placeholder, maxlength, event = 'input', type = 'text') 
   el.addEventListener(event, () => { active = el; set({ [key]: el.value }); active = null; });
   syncs.push(() => { if (active !== el && el.value !== S[key]) el.value = S[key]; });
   return el;
+}
+
+/** Type an MGRS grid (e.g. 51P TS 82029 13129): it fills the latitude and longitude, and follows them when they change. */
+function mgrsField() {
+  const el = h('input', { type: 'text', placeholder: 'e.g. 51P TS 82029 13129', maxlength: 24, autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false' });
+  const note = h('p', { class: 'warn' }); note.hidden = true;
+  const fromFields = () => {
+    const lat = parseFloat(S.mLat), lon = parseFloat(S.mLon);
+    return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 84 ? spaced(toMGRS(lat, lon)) : '';
+  };
+  el.addEventListener('change', () => {
+    const v = el.value.trim();
+    if (!v) { note.hidden = true; return; }
+    const p = fromMGRS(v);
+    if (!p) { note.textContent = 'That is not a valid MGRS grid. Example: 51P TS 82029 13129'; note.hidden = false; return; }
+    note.hidden = true; active = el;
+    set({ mLat: p.lat.toFixed(6), mLon: p.lon.toFixed(6), mAddress: '' });
+    active = null; el.value = spaced(toMGRS(p.lat, p.lon));
+  });
+  syncs.push(() => { if (active !== el && document.activeElement !== el) { el.value = fromFields(); if (el.value) note.hidden = true; } });
+  return h('div', {}, el, note);
 }
 
 function range(min, max, step, get, apply) {
@@ -178,6 +201,7 @@ function build() {
             const f = Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : st.fix;
             openPicker(f, (la, lo) => set({ mLat: la.toFixed(6), mLon: lo.toFixed(6), mAddress: '' }));
           } }, 'Choose on the map'),
+          label('MGRS grid'), mgrsField(),
           label('Latitude'), textField('mLat', 'e.g. 14.58260', 14, 'change'),
           label('Longitude'), textField('mLon', 'e.g. 120.97675', 14, 'change'),
           h('button', { class: 'ghost', onclick: () => {
@@ -201,8 +225,17 @@ function build() {
         return box;
       })()),
 
+    card('Map style',
+      (() => {
+        const sel = h('select'); MAP_STYLES.forEach((m) => sel.append(h('option', { value: m.key }, m.label)));
+        sel.addEventListener('change', () => set({ mapStyle: sel.value }));
+        syncs.push(() => { sel.value = S.mapStyle; });
+        return sel;
+      })(),
+      h('p', { class: 'sub' }, 'Used for the mini map on the stamp, the place picker and the photo map. In both maps the ◧ button switches style too. Satellite and terrain may look better outdoors; the stamp always shows the map credit.')),
+
     card('Mini map',
-      toggle('Show the mini map', 'showMap', 'Map pictures come from OpenStreetMap for your area'),
+      toggle('Show the mini map', 'showMap', 'Map pictures come from the map style above, for your area'),
       label('Position'),
       seg(MAP_POSITIONS, () => S.mapPos, (v) => set({ mapPos: v })),
       label('Shape'),
@@ -218,7 +251,7 @@ function build() {
     card('Saved sites', siteCard()),
 
     card('Map data',
-      h('p', { class: 'sub' }, 'What leaves this phone: map pictures (your area) are loaded from OpenStreetMap, and the address lookup and place search go to Nominatim. Both are optional and can be turned off above. Your photos and settings stay on this phone.')),
+      h('p', { class: 'sub' }, 'What leaves this phone: map pictures (your area) are loaded from the map style you chose (OpenStreetMap, OpenTopoMap, CyclOSM or Esri), and the address lookup and place search go to Nominatim. Both are optional and can be turned off above. Your photos and settings stay on this phone.')),
 
     card('Show on stamp',
       toggle('Badge / label', 'showBadge'),
@@ -259,14 +292,14 @@ function build() {
         h('span', {}, 'Developed by ', h('b', {}, 'Joel Marinay')),
         h('span', {}, '© 2026 Joel Marinay. All rights reserved.'),
         h('hr'),
-        h('small', {}, 'Map data © OpenStreetMap contributors. Addresses by Nominatim. Photos, videos and settings stay on this phone.'))),
+        h('small', {}, 'Map data © OpenStreetMap contributors, OpenTopoMap, CyclOSM and Esri, as shown on each map. Addresses by Nominatim. Photos, videos and settings stay on this phone.'))),
 
     h('button', { class: 'ghost', onclick: () => { if (confirm('Put every setting back to how it started?')) reset(); } }, 'Reset all stamp settings'),
   );
   // Group the cards into tabs
   const TABS = [['look', 'Look'], ['content', 'Content'], ['map', 'Map'], ['gallery', 'Gallery'], ['about', 'About']];
   const OF = { Templates: 'look', Customize: 'look', Colors: 'look', 'Show on stamp': 'content', Formats: 'content',
-    'Location & time': 'map', 'Mini map': 'map', 'Address & coordinates': 'map', 'Saved sites': 'map', 'Map data': 'map', Gallery: 'gallery', About: 'about' };
+    'Location & time': 'map', 'Map style': 'map', 'Mini map': 'map', 'Address & coordinates': 'map', 'Saved sites': 'map', 'Map data': 'map', Gallery: 'gallery', About: 'about' };
   const cards = [...body.querySelectorAll('.card')];
   cards.forEach((c) => { c.dataset.tab = OF[c.querySelector('h4').textContent] || 'look'; });
   const bar = h('div', { class: 'tabBar' });

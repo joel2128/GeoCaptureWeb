@@ -193,3 +193,6 @@ button.danger { color: #ff6b6b; }
 .about > b:first-child { font-size: 22px; color: var(--green); }
 .about hr { width: 60%; border: 0; border-top: 1px solid #2a2e2d; margin: 8px 0; }
 .about small { color: #888; line-height: 1.4; }
+.pmSearch { flex: none; margin-bottom: 2px; }
+.pmZoom button#pmStyle, .pmZoom button#pkStyle { font-size: 18px; }
+#pkSub { margin-top: -6px; }

@@ -111,6 +111,7 @@ onChange((patch) => {
   if (['manual', 'mLat', 'mLon'].some((k) => k in patch)) {
     geoGen++; mapFix = null; addrFix = null; st.address = null; st.map = null; st.mapWide = null; updateChip();
   }
+  if ('mapStyle' in patch) { mapFix = null; st.map = null; st.mapWide = null; }
   if ('lookup' in patch && !S.lookup) st.address = null;
   ensureAddress(); ensureMaps(); redraw(); refreshStrip();
 });
